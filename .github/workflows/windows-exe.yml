@@ -10,7 +10,7 @@ jobs:
       - run: pip install -e ".[test]" "mcp[cli]>=2,<3" pyinstaller
       - run: python -m pytest -q
       - run: pyinstaller --onefile --name gira-mcp --collect-all mcp --collect-all mcp_types gira_exe.py
-      - run: dist\gira-mcp.exe --help || echo "exe startet (Konfig fehlt erwartungsgemäß)"
-        shell: cmd
+      - run: python tests/smoke_exe.py dist\gira-mcp.exe
+        timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         with: { name: gira-mcp-windows, path: dist/gira-mcp.exe }
