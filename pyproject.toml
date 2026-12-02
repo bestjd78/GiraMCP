@@ -1,0 +1,23 @@
+[project]
+name = "gira-mcp"
+version = "0.1.0"
+description = "MCP-Server (stdio) für den Gira X1 über die Gira IoT REST API"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2,<3", "httpx>=0.27"]
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-asyncio"]
+
+[project.scripts]
+gira-mcp = "gira_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["gira_mcp"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

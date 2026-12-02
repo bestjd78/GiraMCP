@@ -1,0 +1,10 @@
+config.toml
+*.pem
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.build-venv/
+*.spec

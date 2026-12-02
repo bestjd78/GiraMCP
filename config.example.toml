@@ -1,0 +1,23 @@
+# Kopie als config.toml anlegen und anpassen:  cp config.example.toml config.toml && chmod 600 config.toml
+# Das Passwort kann stattdessen in der Umgebungsvariable GIRA_PASSWORD stehen (hat Vorrang).
+
+[x1]
+host = "192.168.1.50"          # IP/Hostname des Gira X1
+port = 443
+username = "BENUTZERNAME"      # Benutzer, der am X1 für die API angelegt ist
+password = "PASSWORT"
+client_id = "local.giramcp.mcp_server"   # eindeutige Client-Kennung (URN-artig, v3 §4.1)
+timeout = 10
+
+[tls]
+# Genau EINE Variante wählen. Der X1 hat ein selbstsigniertes Zertifikat (v3 §1).
+# a) Vertrauensdatei: PEM des X1-Zertifikats (Pfad relativ zu dieser Datei)
+# ca_file = "x1.pem"
+# b) Fingerabdruck des Zertifikats (SHA-256, mit oder ohne Doppelpunkte)
+fingerprint_sha256 = "AA:BB:CC:...:ZZ"
+# c) Nicht empfohlen: keine Prüfung
+# insecure_skip_verify = true
+
+[write]
+enabled = false                # true schaltet das Tool gira_write_value ein
+datapoints = []                # nur diese Datenpunkt-UIDs sind beschreibbar, z. B. ["a02b"]
