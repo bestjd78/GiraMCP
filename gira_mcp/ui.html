@@ -202,6 +202,8 @@ form.settings label{color:var(--muted)}
 <section id="page-settings" class="hidden">
   <h1>Einstellungen</h1>
   <p class="sub">Verbindung zum X1, Einbindung in Claude und Autostart.</p>
+  <div id="welcome" class="banner warn hidden"><span class="dot warn"></span><span class="grow"><b>Willkommen!</b> Trag zuerst IP-Adresse, Benutzer und Passwort deines Gira X1 ein,
+    hol den Fingerabdruck vom Gerät und klick „Speichern und testen“. Danach „In Claude eintragen“.</span></div>
   <div class="grid">
     <div class="card">
       <h2>Verbindung zum Gira X1</h2>
@@ -434,6 +436,7 @@ $("#sForm").onsubmit = async e=>{
   $("#sMsg").innerHTML='<span class="spin"></span> speichere und teste …';
   try{ const r = await api("/api/settings", body); const st=r.status;
     $("#sMsg").textContent = st.authenticated ? "Gespeichert – Verbindung und Anmeldung ok." : "Gespeichert, aber: "+(st.error?st.error.message:"keine Verbindung");
+    if(st.authenticated) $("#welcome").classList.add("hidden");
     $("#sPw").value=""; ov=null; }
   catch(x){ $("#sMsg").textContent=""; toast(x.message,true); }
 };
@@ -445,7 +448,13 @@ $("#swAuto").onchange = async e=>{ try{ await api("/api/autostart",{on:e.target.
 
 // ---------- Aktualisierung ----------
 setInterval(()=>{ if(document.hidden) return; if(page==="overview") loadOverview(); if(page==="log") loadLog(); }, 2000);
-show("overview");
+// Erster Start (noch kein X1 eingetragen): gleich die Einstellungen zeigen.
+api("/api/settings").then(s=>{
+  if(s.host){ show("overview"); return; }
+  $("#welcome").classList.remove("hidden");
+  show("settings");
+  $("#sHost").focus();
+}).catch(()=>show("overview"));
 </script>
 </body>
 </html>
