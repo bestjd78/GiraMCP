@@ -31,11 +31,28 @@ UICONFIG = {
         {"uid": "c001", "functionType": "de.gira.schema.functions.KNX.WeatherInformation",
          "channelType": "de.gira.schema.channels.KNX.WeatherInformation", "displayName": "Wetter", "iconID": -1,
          "dataPoints": [{"uid": "c002", "name": "Outdoor-Temperature", "canRead": True, "canWrite": False, "canEvent": True}]},
+        # Messwerte wie am echten X1: Float-Kanal mit einem Datenpunkt "Float"; d003 teilt sich den Datenpunkt mit d001
+        {"uid": "d001", "functionType": "de.gira.schema.functions.NumericFloatStatus", "channelType": "de.gira.schema.channels.Float",
+         "displayName": "CO2 Schlafzimmer", "iconID": -1,
+         "dataPoints": [{"uid": "d002", "name": "Float", "canRead": True, "canWrite": True, "canEvent": True}]},
+        {"uid": "d003", "functionType": "de.gira.schema.functions.NumericFloatStatus", "channelType": "de.gira.schema.channels.Float",
+         "displayName": "Schlafzimmer CO2", "iconID": -1,
+         "dataPoints": [{"uid": "d002", "name": "Float", "canRead": True, "canWrite": True, "canEvent": True}]},
+        {"uid": "e001", "functionType": "de.gira.schema.functions.NumericFloatStatus", "channelType": "de.gira.schema.channels.Float",
+         "displayName": "Luftfeuchte Bad", "iconID": -1,
+         "dataPoints": [{"uid": "e002", "name": "Float", "canRead": True, "canWrite": True, "canEvent": True}]},
+        # Heizung wie am echten X1: Ist-Temperatur heißt "Current" (Doku: "Temperature")
+        {"uid": "f001", "functionType": "de.gira.schema.functions.KNX.HeatingCooling",
+         "channelType": "de.gira.schema.channels.KNX.HeatingCoolingSwitchable", "displayName": "Heizung Bad", "iconID": -1,
+         "dataPoints": [{"uid": "f002", "name": "Current", "canRead": True, "canWrite": False, "canEvent": True},
+                        {"uid": "f003", "name": "Set-Point", "canRead": True, "canWrite": True, "canEvent": True}]},
     ],
     "locations": [{"displayName": "Haus", "locationType": "Building", "iconID": -1, "functions": [], "locations": [
         {"displayName": "EG", "locationType": "Floor", "iconID": -1, "functions": [], "locations": [
             {"displayName": "Wohnzimmer", "locationType": "Room", "iconID": -1, "functions": ["a029"], "locations": []},
-            {"displayName": "Küche", "locationType": "Room", "iconID": -1, "functions": ["b001", "c001"], "locations": []}]}]}],
+            {"displayName": "Küche", "locationType": "Room", "iconID": -1, "functions": ["b001", "c001"], "locations": []},
+            {"displayName": "Schlafzimmer", "locationType": "Room", "iconID": -1, "functions": ["d003"], "locations": []}]},
+        {"displayName": "Luftgüte", "locationType": "Floor", "iconID": -1, "functions": ["d001", "e001", "f001"], "locations": []}]}],
 }
 
 
@@ -54,7 +71,7 @@ def make_cert(cn="x1-test"):
 class FakeX1:
     def __init__(self, tmp_path, version=3):
         self.version = version
-        self.values = {"a02a": "1", "a02b": "20", "b002": "0", "c002": "11.5"}
+        self.values = {"a02a": "1", "a02b": "20", "b002": "0", "c002": "11.5", "d002": "1792", "e002": "55.437", "f002": "19.54", "f003": "19.5"}
         self.tokens: set[str] = set()
         self.log: list[tuple[str, str, str]] = []  # (Methode, Pfad+Query, Authorization-Schema)
         self.cert_pem, key_pem, self.fingerprint = make_cert()
@@ -121,6 +138,7 @@ class FakeX1:
         if tok not in self.tokens:
             return self.err(h, 401 if self.version == 3 else 422, "invalidToken")
         dps = {d["uid"]: d for f in UICONFIG["functions"] for d in f["dataPoints"]}
+        funcs = {f["uid"]: f for f in UICONFIG["functions"]}
         if method == "GET" and rest == "/uiconfig/uid":
             return self.reply(h, 200, {"uid": UICONFIG["uid"]})
         if method == "GET" and rest == "/uiconfig":
@@ -128,6 +146,9 @@ class FakeX1:
         vm = re.match(r"^/values/([a-z0-9]+)$", rest)
         if vm:
             uid = vm.group(1)
+            if uid in funcs and method == "GET":  # Funktions-UID: Werte aller lesbaren Datenpunkte (v3 §6.1)
+                return self.reply(h, 200, {"values": [{"uid": d["uid"], "value": self.values[d["uid"]]}
+                                                      for d in funcs[uid]["dataPoints"] if d["canRead"]]})
             if uid not in dps:
                 return self.err(h, 401, "invalidAuth")
             if method == "GET":

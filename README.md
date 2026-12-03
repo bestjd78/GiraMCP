@@ -9,10 +9,19 @@ Freigabe – einzelne Datenpunkte schreiben (Licht, Dimmer, …).
 | Tool | Zweck |
 |---|---|
 | `gira_status` | Erreichbarkeit, Firmware, API-Version, Anmeldung ok? (Fehler getrennt nach `tls`, `auth`, `connection`, `api`) |
-| `gira_list_functions(room?)` | Funktionen mit Raum, Typ und UID; `room` = Teilstring-Filter auf den Raumpfad (z. B. `Haus / EG / Wohnzimmer`) |
-| `gira_get_datapoints(function_uid)` | Datenpunkte mit UID, Name, Datentyp (aus der Kanaldefinition), Operationen `read`/`write`/`event`, `write_enabled` |
-| `gira_read_value(uid)` | aktueller Wert eines lesbaren Datenpunkts (Werte liefert die API immer als Text) |
+| `gira_list_functions(room?, query?)` | Funktionen mit Raum, Typ und UID; `room` = Teilstring im Raumpfad, `query` = Wörter, die alle in Name oder Raum vorkommen |
+| `gira_get_datapoints(function_uid)` | Datenpunkte mit UID, Name, sprechendem Namen, Datentyp, Einheit, Operationen `read`/`write`/`event`, `write_enabled` |
+| `gira_read_value(uid)` | aktueller Wert eines Datenpunkts mit Zahl, Einheit und Anzeige (z. B. `1792 ppm`, `ein`) |
+| `gira_read_values(query?, room?, function_uids?, limit=40)` | viele Werte auf einmal, z. B. `query="co2"`, `query="feuchte"`, `room="Zentral / Heizung"`; eine Anfrage pro Funktion |
 | `gira_write_value(uid, value)` | **nur sichtbar, wenn freigeschaltet** (siehe unten) |
+| `gira_set(function, value, datapoint?)` | **nur sichtbar, wenn freigeschaltet**: schreibt per Funktionsname statt UID, z. B. `function="Licht Küche Decke", datapoint="Brightness", value=40` |
+
+**Einheiten** liefert die API nicht. Sie werden abgeleitet: aus dem Datentyp (`Temperature` → °C, `Percent` → %, `Lux` → lx), bei
+`Float`/`Integer` aus dem Funktionsnamen (CO2 → ppm, Luftfeuchte/Feuchtigkeit → %, Temperatur → °C, Wind → m/s). Unbekannt bleibt `null`.
+**Sprechende Namen**: Funktionen mit einem Datenpunkt heißen wie die Funktion, sonst `Funktion – Datenpunkt`. Nutzen mehrere Funktionen
+denselben Datenpunkt (am X1 z. B. `Bad CO2` und `CO2 Bad`), liefert `gira_read_values` ihn einmal, die anderen stehen unter `also`.
+**Abweichung von der Doku:** Der X1 (Firmware 3.0) nennt die Ist-Temperatur der Heizkanäle `Current` statt `Temperature`; das wird als
+Alias behandelt. In `uiconfig` stehen unter `locations[].functions` reine UID-Strings.
 
 ## Installation
 
@@ -39,8 +48,9 @@ Das Passwort darf stattdessen in `GIRA_PASSWORD` stehen.
   Zertifikat (Fingerabdruck anzeigen: `openssl x509 -in x1.pem -noout -fingerprint -sha256`).
 * `insecure_skip_verify = true`: keine Prüfung, nur zum Ausprobieren.
 
-**Schreiben** ist aus. Es gibt erst ein Schreibtool, wenn `[write] enabled = true` **und** `datapoints = ["a02b", …]` nicht leer ist.
-Geschrieben werden kann nur an diese UIDs, und nur wenn die API den Datenpunkt als `canWrite` meldet.
+**Schreiben** ist aus. Es gibt erst Schreibtools, wenn `[write] enabled = true` **und** `datapoints = ["a02b", …]` nicht leer ist.
+Geschrieben werden kann nur an diese **Datenpunkt**-UIDs (nicht Funktions-UIDs; siehe `gira_get_datapoints`), und nur wenn die API
+den Datenpunkt als `canWrite` meldet. Das gilt genauso für `gira_set`.
 
 ## Start
 
@@ -72,7 +82,8 @@ Claude Code: `claude mcp add gira-x1 -- ~/.venvs/gira-mcp/bin/python -m gira_mcp
 
 Die Tests laufen gegen einen simulierten X1 ([tests/fake_x1.py](tests/fake_x1.py), HTTPS mit selbstsigniertem Zertifikat, v3 und v2).
 Sie decken ab: Anmeldung, Funktionsliste inkl. Raumfilter, Lesen, v2-Fallback, Token-Erneuerung, Auth-/TLS-/Verbindungsfehler,
-Schreibsperre, freigegebene Schreibvorgänge samt Wertprüfung, und einen echten `stdio`-Start des Servers durch einen MCP-Client.
+Schreibsperre, freigegebene Schreibvorgänge samt Wertprüfung, Schreiben per Name (`gira_set`), Sammelabfrage mit Einheiten
+und zusammengefassten Datenpunkten (`gira_read_values`), und einen echten `stdio`-Start des Servers durch einen MCP-Client.
 
 ## Welche API-Version? (Abschnittsverweise)
 
@@ -133,4 +144,10 @@ Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`):
 ```json
 { "mcpServers": { "gira-x1": { "command": "C:\\Gira\\gira-mcp.exe", "args": ["C:\\Gira\\config.toml"] } } }
 ```
-**Status:** Windows-Anpassungen (Konfigpfad neben der EXE, keine POSIX-Rechteprüfung) sind im Code, die EXE selbst wurde hier nicht gebaut oder getestet.
+Bei der Store-Version von Claude Desktop liegt die Datei stattdessen unter
+`%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json` (am sichersten: Einstellungen → Entwickler → Konfiguration bearbeiten).
+Nach Änderungen an `config.toml` oder der EXE Claude komplett beenden (Tray-Symbol → Beenden) und neu starten; die Konfiguration wird nur beim Start gelesen.
+`config.toml` als UTF-8 **ohne BOM** speichern (Windows-Editor tut das; `Set-Content -Encoding utf8` in PowerShell 5.1 nicht).
+
+**Status:** Unter Windows 11 gebaut und gegen einen echten X1 (Firmware 3.0.52, API v3) getestet: Anmeldung, Funktionsliste,
+Lesen einzelner und vieler Werte. Schreiben ist nur gegen den Simulator getestet. Die Tests (`pytest`) laufen unter Windows und macOS/Linux.

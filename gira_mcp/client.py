@@ -15,6 +15,8 @@ from .channels import CHANNELS
 from .config import UID_RE, Config
 
 CHANNEL_PREFIX = "de.gira.schema.channels."
+# Datenpunktnamen, die der X1 (Firmware 3.0) anders liefert als die Kanaltabelle der Doku (v3 §10.2)
+DP_ALIASES = {"Current": "Temperature"}  # KNX.HeatingCooling*: Ist-Temperatur
 TOKEN_RE = re.compile(r"(token=)[0-9A-Za-z]+|(Bearer )[0-9A-Za-z]+")
 
 
@@ -246,7 +248,8 @@ class GiraClient:
             for d in f.get("dataPoints") or []:
                 if not isinstance(d, dict) or not isinstance(d.get("uid"), str):
                     continue
-                d["type"] = CHANNELS.get(ch, {}).get(d.get("name"), (None,))[0]
+                chdef, name = CHANNELS.get(ch, {}), d.get("name")
+                d["type"] = chdef.get(name, chdef.get(DP_ALIASES.get(name), (None,)))[0]
                 dps[d["uid"]] = (f, d)
         self._ui = {"uid": cfg.get("uid"), "functions": funcs, "datapoints": dps}
         return self._ui
@@ -261,6 +264,11 @@ class GiraClient:
     async def get_value(self, uid: str) -> str | None:
         data = await self._call("GET", f"/values/{self.check_uid(uid)}")
         return next((v["value"] for v in data.get("values", []) if v.get("uid") == uid), None)
+
+    async def get_values(self, uid: str) -> dict[str, str | None]:
+        """Alle Werte zu einer UID; bei einer Funktions-UID die Werte ihrer Datenpunkte in einer Anfrage (§6.1)."""
+        data = await self._call("GET", f"/values/{self.check_uid(uid)}") or {}
+        return {v["uid"]: v.get("value") for v in data.get("values", []) if isinstance(v, dict) and isinstance(v.get("uid"), str)}
 
     async def set_value(self, uid: str, value: Any) -> None:
         await self._call("PUT", f"/values/{self.check_uid(uid)}", body={"value": value})

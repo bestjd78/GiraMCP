@@ -27,7 +27,7 @@ async def test_v3_login_list_read(x1_v3, tmp_path):
     err, st = await call(srv, "gira_status")
     assert not err and st["api_version"] == "3" and st["firmware"] == "4.0.348.0" and st["authenticated"]
     err, fl = await call(srv, "gira_list_functions")
-    assert fl["count"] == 3 and {f["uid"] for f in fl["functions"]} == {"a029", "b001", "c001"}
+    assert fl["count"] == 7 and {f["uid"] for f in fl["functions"]} == {"a029", "b001", "c001", "d001", "d003", "e001", "f001"}
     err, fl = await call(srv, "gira_list_functions", {"room": "küche"})
     assert {f["uid"] for f in fl["functions"]} == {"b001", "c001"}
     err, dp = await call(srv, "gira_get_datapoints", {"function_uid": "a029"})
@@ -132,16 +132,82 @@ def test_coerce():
             coerce(t, v)
 
 
+# ---- Suche, mehrere Werte, Einheiten, sprechende Namen ----
+async def test_list_functions_query(x1_v3, tmp_path):
+    srv = build_server(make_cfg(x1_v3, tmp_path))
+    _, fl = await call(srv, "gira_list_functions", {"query": "co2"})
+    assert {f["uid"] for f in fl["functions"]} == {"d001", "d003"}
+    _, fl = await call(srv, "gira_list_functions", {"query": "LAMPE wohnzimmer"})   # Wörter aus Name + Raum
+    assert [f["uid"] for f in fl["functions"]] == ["a029"]
+
+
+async def test_read_values(x1_v3, tmp_path):
+    srv = build_server(make_cfg(x1_v3, tmp_path))
+    err, out = await call(srv, "gira_read_values", {"query": "co2"})
+    assert not err and out["count"] == 1                       # d001 und d003 teilen sich d002
+    row = out["values"][0]
+    assert row["uid"] == "d002" and row["number"] == 1792 and row["unit"] == "ppm" and row["display"] == "1792 ppm"
+    assert row["label"] == "CO2 Schlafzimmer" and len(row["also"]) == 1
+    _, out = await call(srv, "gira_read_values", {"query": "feuchte"})
+    assert out["values"][0]["display"] == "55.44 %" and out["values"][0]["room"] == "Haus / Luftgüte"
+    _, out = await call(srv, "gira_read_values", {"room": "wohnzimmer"})
+    by = {r["name"]: r for r in out["values"]}
+    assert set(by) == {"OnOff", "Brightness"}                  # Shift ist nicht lesbar
+    assert by["OnOff"]["display"] == "ein" and by["Brightness"]["display"] == "20 %"
+    assert by["Brightness"]["label"] == "Lampe Links – Brightness"
+    _, out = await call(srv, "gira_read_values", {"room": "küche"})
+    assert {r["display"] for r in out["values"]} == {"aus", "11.5 °C"}
+    # Funktionsweise Abfrage: eine Anfrage pro Funktion, nicht pro Datenpunkt
+    assert ("GET", "/api/v3/values/a029", "Bearer") in x1_v3.log
+    assert (await call(srv, "gira_read_values", {}))[0]                       # ohne Auswahl abgelehnt
+    assert (await call(srv, "gira_read_values", {"query": "a", "limit": 1}))[0]  # zu viele Treffer
+    assert (await call(srv, "gira_read_values", {"function_uids": ["zz99"]}))[0]
+
+
+async def test_read_value_presentation(x1_v3, tmp_path):
+    srv = build_server(make_cfg(x1_v3, tmp_path))
+    _, rv = await call(srv, "gira_read_value", {"uid": "d002"})
+    assert rv["value"] == "1792" and rv["display"] == "1792 ppm" and rv["room"]  # geteilter Datenpunkt: Raum einer der Funktionen
+    _, dp = await call(srv, "gira_get_datapoints", {"function_uid": "e001"})
+    assert dp["datapoints"][0]["unit"] == "%"
+    _, out = await call(srv, "gira_read_values", {"query": "heizung"})
+    by = {r["name"]: r for r in out["values"]}
+    assert by["Current"]["type"] == "Temperature" and by["Current"]["display"] == "19.54 °C"   # Alias Current -> Temperature
+    assert by["Set-Point"]["display"] == "19.5 °C" and by["Current"]["label"] == "Heizung Bad – Current"
+
+
+async def test_set_by_name(x1_v3, tmp_path):
+    srv = build_server(make_cfg(x1_v3, tmp_path))
+    async with Client(srv) as c:                                 # ohne Freigabe kein Schreibtool
+        assert "gira_set" not in {t.name for t in (await c.list_tools()).tools}
+    cfg = make_cfg(x1_v3, tmp_path, write_enabled=True, write_uids=frozenset({"a02b", "b002"}))
+    srv = build_server(cfg)
+    err, out = await call(srv, "gira_set", {"function": "lampe links", "datapoint": "brightness", "value": 40})
+    assert not err and out["written"] == 40 and x1_v3.values["a02b"] == "40"
+    err, out = await call(srv, "gira_set", {"function": "Steckdose", "value": "ein"})   # einziger freigegebener Datenpunkt
+    assert not err and x1_v3.values["b002"] == "1"
+    err, out = await call(srv, "gira_set", {"function": "a029", "datapoint": "OnOff", "value": 0})
+    assert err and "nicht für Schreibzugriffe freigegeben" in out
+    err, out = await call(srv, "gira_set", {"function": "co2", "value": 1})            # mehrdeutig
+    assert err and "mehrdeutig" in out
+    err, out = await call(srv, "gira_set", {"function": "Lampe Links", "datapoint": "Farbe", "value": 1})
+    assert err and "Brightness" in out
+    assert x1_v3.values["a02a"] == "1"
+
+
 # ---- stdio: echter Subprozess, Tools auflisten, Lesetool, keine Geheimnisse in stderr ----
 async def test_stdio_subprocess(x1_v2, tmp_path):
     cfg_file = tmp_path / "config.toml"
     cfg_file.write_text(f'[x1]\nhost="127.0.0.1"\nport={x1_v2.port}\nusername="{USER}"\npassword="{PASSWORD}"\n'
                         f'[tls]\nca_file="x1.pem"\n')
     errlog = tmp_path / "stderr.log"
-    params = StdioServerParameters(command="sh", args=["-c", f'exec "{sys.executable}" -m gira_mcp "{cfg_file}" 2>"{errlog}"'], cwd=ROOT)
+    # stderr im Kindprozess in eine Datei umleiten (plattformunabhängig, ohne sh)
+    boot = (f"import sys, runpy; sys.stderr = open({str(errlog)!r}, 'w', encoding='utf-8'); "
+            f"sys.argv = ['gira_mcp', {str(cfg_file)!r}]; runpy.run_module('gira_mcp', run_name='__main__')")
+    params = StdioServerParameters(command=sys.executable, args=["-c", boot], cwd=ROOT)
     async with Client(params) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-        assert names == {"gira_status", "gira_list_functions", "gira_get_datapoints", "gira_read_value"}
+        assert names == {"gira_status", "gira_list_functions", "gira_get_datapoints", "gira_read_value", "gira_read_values"}
         r = await c.call_tool("gira_read_value", {"uid": "a02b"})
         assert not r.is_error and r.structured_content["value"] == "20"
     logs = errlog.read_text()
