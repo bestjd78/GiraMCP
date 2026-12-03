@@ -34,8 +34,8 @@ UICONFIG = {
     ],
     "locations": [{"displayName": "Haus", "locationType": "Building", "iconID": -1, "functions": [], "locations": [
         {"displayName": "EG", "locationType": "Floor", "iconID": -1, "functions": [], "locations": [
-            {"displayName": "Wohnzimmer", "locationType": "Room", "iconID": -1, "functions": [{"uid": "a029"}], "locations": []},
-            {"displayName": "Küche", "locationType": "Room", "iconID": -1, "functions": [{"uid": "b001"}, {"uid": "c001"}], "locations": []}]}]}],
+            {"displayName": "Wohnzimmer", "locationType": "Room", "iconID": -1, "functions": ["a029"], "locations": []},
+            {"displayName": "Küche", "locationType": "Room", "iconID": -1, "functions": ["b001", "c001"], "locations": []}]}]}],
 }
 
 

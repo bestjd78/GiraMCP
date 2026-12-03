@@ -224,20 +224,29 @@ class GiraClient:
         rooms: dict[str, list[str]] = {}
 
         def walk(locs, path):
-            for loc in locs:
-                p = path + [loc.get("displayName", "")]
-                for f in loc.get("functions", []):
-                    rooms.setdefault(f["uid"], p)
-                walk(loc.get("locations", []), p)
+            for loc in locs or []:
+                if not isinstance(loc, dict):
+                    continue
+                p = path + [loc.get("displayName") or ""]
+                # Echter X1: Liste von UID-Strings; ältere Annahme/Simulator: Objekte mit "uid"
+                for f in loc.get("functions") or []:
+                    fuid = f.get("uid") if isinstance(f, dict) else f
+                    if isinstance(fuid, str):
+                        rooms.setdefault(fuid, p)
+                walk(loc.get("locations"), p)
 
         walk(cfg.get("locations", []), [])
         funcs, dps = {}, {}
-        for f in cfg.get("functions", []):
-            ch = f.get("channelType", "").removeprefix(CHANNEL_PREFIX)
+        for f in cfg.get("functions") or []:
+            if not isinstance(f, dict) or not isinstance(f.get("uid"), str):
+                continue
+            ch = (f.get("channelType") or "").removeprefix(CHANNEL_PREFIX)
             f["room_path"] = rooms.get(f["uid"], [])
             funcs[f["uid"]] = f
-            for d in f.get("dataPoints", []):
-                d["type"] = CHANNELS.get(ch, {}).get(d["name"], (None,))[0]
+            for d in f.get("dataPoints") or []:
+                if not isinstance(d, dict) or not isinstance(d.get("uid"), str):
+                    continue
+                d["type"] = CHANNELS.get(ch, {}).get(d.get("name"), (None,))[0]
                 dps[d["uid"]] = (f, d)
         self._ui = {"uid": cfg.get("uid"), "functions": funcs, "datapoints": dps}
         return self._ui
