@@ -330,12 +330,19 @@ class Backend:
         return buf.getvalue()
 
 
-# ---------- Autostart (nur Windows, HKCU\...\Run) ----------
+# ---------- Autostart (Windows-EXE: HKCU\...\Run; macOS: LaunchAgent) ----------
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "GiraMCP"
+MAC_AGENT_LABEL = "local.giramcp.app"
+
+
+def _mac_agent() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{MAC_AGENT_LABEL}.plist"
 
 
 def autostart_enabled() -> bool | None:
+    if sys.platform == "darwin":
+        return _mac_agent().exists()
     if os.name != "nt" or not getattr(sys, "frozen", False):
         return None
     import winreg
@@ -346,9 +353,23 @@ def autostart_enabled() -> bool | None:
         return False
 
 
-def set_autostart(on: bool) -> None:
+def _set_mac_autostart(on: bool, config: Path) -> None:
+    import plistlib
+    agent = _mac_agent()
+    if not on:
+        agent.unlink(missing_ok=True)
+        return
+    agent.parent.mkdir(parents=True, exist_ok=True)
+    plist = {"Label": MAC_AGENT_LABEL, "RunAtLoad": True, "ProcessType": "Interactive",
+             "ProgramArguments": [sys.executable, "-m", "gira_mcp.app", str(config), "--no-window"]}
+    agent.write_bytes(plistlib.dumps(plist))
+
+
+def set_autostart(on: bool, config: Path | None = None) -> None:
+    if sys.platform == "darwin":
+        return _set_mac_autostart(on, config or config_path())
     if os.name != "nt" or not getattr(sys, "frozen", False):
-        raise ValueError("Autostart gibt es nur für die Windows-EXE")
+        raise ValueError("Autostart gibt es nur für die Windows-EXE und unter macOS")
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
         if on:
@@ -475,7 +496,7 @@ def make_handler(backend: Backend, token: str, port_ref: list[int], on_change):
                 if path == "/api/claude":
                     return {"claude": b_.register_claude()}
                 if path == "/api/autostart":
-                    set_autostart(bool(b.get("on")))
+                    set_autostart(bool(b.get("on")), backend.path)
                     return {"autostart": autostart_enabled()}
             raise ValueError(f"Unbekannter Aufruf {method} {path}")
 

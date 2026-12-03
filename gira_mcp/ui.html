@@ -230,7 +230,7 @@ form.settings label{color:var(--muted)}
     </div>
     <div class="card toggle-card" id="autoCard">
       <label class="switch"><input type="checkbox" id="swAuto" aria-labelledby="swAutoL"><span></span></label>
-      <div><b id="swAutoL">Mit Windows starten</b><p>Startet nur das Tray-Symbol, ohne Fenster.</p></div>
+      <div><b id="swAutoL">Beim Anmelden starten</b><p>Startet nur das Tray-Symbol, ohne Fenster.</p></div>
     </div>
   </div>
 </section>
@@ -444,7 +444,7 @@ $("#btnFp").onclick = async ()=>{ try{ const r = await api("/api/fingerprint",{h
   $("#sFp").value=r.fingerprint; document.querySelector("input[name=tls][value=fingerprint]").checked=true; toast("Fingerabdruck übernommen – bitte speichern"); }catch(e){ toast(e.message,true);} };
 $("#btnClaude").onclick = async ()=>{ if(!confirm("Gira MCP in Claude Desktop eintragen? Die bisherige Datei wird als .bak-giramcp gesichert.")) return;
   try{ await api("/api/claude",{}); ov=null; await loadSettings(); toast("Eingetragen – Claude bitte einmal komplett neu starten"); }catch(e){ toast(e.message,true);} };
-$("#swAuto").onchange = async e=>{ try{ await api("/api/autostart",{on:e.target.checked}); toast(e.target.checked?"Startet mit Windows":"Autostart aus"); }catch(x){ toast(x.message,true); e.target.checked=!e.target.checked; } };
+$("#swAuto").onchange = async e=>{ try{ await api("/api/autostart",{on:e.target.checked}); toast(e.target.checked?"Startet beim Anmelden":"Autostart aus"); }catch(x){ toast(x.message,true); e.target.checked=!e.target.checked; } };
 
 // ---------- Aktualisierung ----------
 setInterval(()=>{ if(document.hidden) return; if(page==="overview") loadOverview(); if(page==="log") loadLog(); }, 2000);

@@ -218,3 +218,19 @@ def test_app_settings_fingerprint_and_claude(app_http, x1_v3):
     data = json.loads((tmp / "roaming" / "Claude" / "claude_desktop_config.json").read_text("utf-8"))
     assert data["preferences"] == {"x": 1} and data["mcpServers"]["gira-x1"]["args"][-1] == str(p.resolve())
     assert (tmp / "roaming" / "Claude" / "claude_desktop_config.json.bak-giramcp").exists()
+
+
+def test_mac_autostart_launch_agent(tmp_path, monkeypatch):
+    import plistlib
+    from pathlib import Path
+    monkeypatch.setattr(appmod.sys, "platform", "darwin")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    cfg = tmp_path / "Library" / "Application Support" / "GiraMCP" / "config.toml"
+    assert appmod.autostart_enabled() is False
+    appmod.set_autostart(True, cfg)
+    agent = tmp_path / "Library" / "LaunchAgents" / "local.giramcp.app.plist"
+    pl = plistlib.loads(agent.read_bytes())
+    assert pl["RunAtLoad"] and pl["ProgramArguments"][1:] == ["-m", "gira_mcp.app", str(cfg), "--no-window"]
+    assert appmod.autostart_enabled() is True
+    appmod.set_autostart(False, cfg)
+    assert not agent.exists() and appmod.autostart_enabled() is False

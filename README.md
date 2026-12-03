@@ -34,6 +34,23 @@ Alias behandelt. In `uiconfig` stehen unter `locations[].functions` reine UID-St
 
 ## Installation
 
+### macOS – mit dem Installer (empfohlen)
+
+Im Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bestjd78/GiraMCP/main/install_mac.sh | bash
+```
+
+Das Skript legt unter `~/Library/Application Support/GiraMCP` eine Python-Umgebung an (braucht Python ≥ 3.11, z. B.
+`brew install python@3.12`), installiert Server und App, legt `~/Applications/Gira MCP.app` an und startet sie. In der App
+(Menüleisten-Symbol, Oberfläche im Browser): Einstellungen → IP, Benutzer, Passwort → „Vom Gerät holen“ → „Speichern und testen“ →
+„In Claude eintragen“, dann Claude mit ⌘Q beenden und neu öffnen. Erneut ausführen aktualisiert (die `config.toml` bleibt);
+`… | bash -s -- --uninstall` entfernt alles außer Zugangsdaten und Protokoll. Der Mac muss den X1 erreichen, also im Heimnetz
+oder per VPN verbunden sein.
+
+### Von Hand (macOS/Linux, Entwicklung)
+
 Voraussetzung: Python ≥ 3.11 (das MCP SDK 2.x verlangt es). Das virtuelle Environment bitte auf einer lokalen Platte anlegen
 (auf Netzlaufwerken/SMB geht beim Installieren leicht etwas kaputt):
 
@@ -195,4 +212,4 @@ und neu starten; Änderungen an `config.toml` wirken dagegen sofort.
 
 **Status:** Unter Windows 11 gebaut und gegen einen echten X1 (Firmware 3.0.52, API v3) getestet: Anmeldung (auch mit Fingerabdruck),
 Funktionsliste, Lesen einzelner und vieler Werte, Diagnose, App-Oberfläche, Tray-Start, stdio-Betrieb der Fenster-EXE. Schreiben ist nur gegen
-den Simulator getestet. Die Tests (`pytest`) laufen unter Windows und macOS/Linux; das Tray-Symbol ist nur unter Windows erprobt.
+den Simulator getestet. Die Tests (`pytest`) laufen unter Windows und macOS/Linux; der macOS-Installer und das Menüleisten-Symbol unter macOS sind noch nicht auf einem echten Mac erprobt (Paketinstallation, App-Oberfläche und Server-Start aus dem installierten Paket sind unter Windows geprüft).
