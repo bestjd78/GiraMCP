@@ -27,7 +27,8 @@ async def test_v3_login_list_read(x1_v3, tmp_path):
     err, st = await call(srv, "gira_status")
     assert not err and st["api_version"] == "3" and st["firmware"] == "4.0.348.0" and st["authenticated"]
     err, fl = await call(srv, "gira_list_functions")
-    assert fl["count"] == 7 and {f["uid"] for f in fl["functions"]} == {"a029", "b001", "c001", "d001", "d003", "e001", "f001"}
+    assert fl["count"] == 9 and {f["uid"] for f in fl["functions"]} == {"a029", "b001", "c001", "d001", "d003", "e001", "f001",
+                                                                        "g001", "h001"}
     err, fl = await call(srv, "gira_list_functions", {"room": "küche"})
     assert {f["uid"] for f in fl["functions"]} == {"b001", "c001"}
     err, dp = await call(srv, "gira_get_datapoints", {"function_uid": "a029"})
@@ -101,10 +102,17 @@ async def test_connection_error(x1_v3, tmp_path):
 
 
 # ---- Schreibsperre und freigegebene Schreibvorgänge ----
-async def test_write_tool_hidden_by_default(x1_v3, tmp_path):
-    for cfg in (make_cfg(x1_v3, tmp_path), make_cfg(x1_v3, tmp_path, write_enabled=True)):  # aus bzw. ohne UIDs
-        async with Client(build_server(cfg)) as c:
-            assert "gira_write_value" not in {t.name for t in (await c.list_tools()).tools}
+async def test_write_off_by_default(x1_v3, tmp_path):
+    # Schreibtools sind immer gelistet (Freigabe kann ohne Neustart kommen), schreiben aber nur mit Freigabe
+    for cfg in (make_cfg(x1_v3, tmp_path),                                              # Schreiben aus
+                make_cfg(x1_v3, tmp_path, write_uids=frozenset({"a02b"})),               # UID vorgemerkt, Schreiben aus
+                make_cfg(x1_v3, tmp_path, write_enabled=True)):                          # an, aber keine UID
+        srv = build_server(cfg)
+        err, msg = await call(srv, "gira_write_value", {"uid": "a02b", "value": 70})
+        assert err and ("ausgeschaltet" in msg or "nicht für Schreibzugriffe freigegeben" in msg)
+        err, msg = await call(srv, "gira_set", {"function": "Lampe Links", "datapoint": "Brightness", "value": 70})
+        assert err
+    assert x1_v3.values["a02b"] == "20" and not any(m == "PUT" for m, *_ in x1_v3.log)
 
 
 async def test_write_allowlist_and_validation(x1_v3, tmp_path):
@@ -177,9 +185,8 @@ async def test_read_value_presentation(x1_v3, tmp_path):
 
 
 async def test_set_by_name(x1_v3, tmp_path):
-    srv = build_server(make_cfg(x1_v3, tmp_path))
-    async with Client(srv) as c:                                 # ohne Freigabe kein Schreibtool
-        assert "gira_set" not in {t.name for t in (await c.list_tools()).tools}
+    err, msg = await call(build_server(make_cfg(x1_v3, tmp_path)), "gira_set", {"function": "Steckdose", "value": 1})
+    assert err and "ausgeschaltet" in msg                        # ohne Freigabe wird nichts geschrieben
     cfg = make_cfg(x1_v3, tmp_path, write_enabled=True, write_uids=frozenset({"a02b", "b002"}))
     srv = build_server(cfg)
     err, out = await call(srv, "gira_set", {"function": "lampe links", "datapoint": "brightness", "value": 40})
@@ -207,7 +214,8 @@ async def test_stdio_subprocess(x1_v2, tmp_path):
     params = StdioServerParameters(command=sys.executable, args=["-c", boot], cwd=ROOT)
     async with Client(params) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-        assert names == {"gira_status", "gira_list_functions", "gira_get_datapoints", "gira_read_value", "gira_read_values"}
+        assert names == {"gira_status", "gira_list_functions", "gira_get_datapoints", "gira_read_value", "gira_read_values",
+                         "gira_diagnose", "gira_write_value", "gira_set"}
         r = await c.call_tool("gira_read_value", {"uid": "a02b"})
         assert not r.is_error and r.structured_content["value"] == "20"
     logs = errlog.read_text()

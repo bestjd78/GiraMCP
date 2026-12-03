@@ -46,13 +46,23 @@ UICONFIG = {
          "channelType": "de.gira.schema.channels.KNX.HeatingCoolingSwitchable", "displayName": "Heizung Bad", "iconID": -1,
          "dataPoints": [{"uid": "f002", "name": "Current", "canRead": True, "canWrite": False, "canEvent": True},
                         {"uid": "f003", "name": "Set-Point", "canRead": True, "canWrite": True, "canEvent": True}]},
+        # wie am echten X1: Befehle ohne Status und eine Jalousie, deren Position (noch) keinen Wert hat
+        {"uid": "g001", "functionType": "de.gira.schema.functions.Trigger", "channelType": "de.gira.schema.channels.Trigger",
+         "displayName": "Taster", "iconID": -1,
+         "dataPoints": [{"uid": "g002", "name": "Trigger", "canRead": True, "canWrite": True, "canEvent": True}]},
+        {"uid": "h001", "functionType": "de.gira.schema.functions.Covering", "channelType": "de.gira.schema.channels.BlindWithPos",
+         "displayName": "Jalousie Ess", "iconID": -1,
+         "dataPoints": [{"uid": "h002", "name": "Position", "canRead": True, "canWrite": True, "canEvent": True},
+                        {"uid": "h003", "name": "Slat-Position", "canRead": True, "canWrite": True, "canEvent": True},
+                        {"uid": "h004", "name": "Step-Up-Down", "canRead": True, "canWrite": True, "canEvent": True}]},
     ],
     "locations": [{"displayName": "Haus", "locationType": "Building", "iconID": -1, "functions": [], "locations": [
         {"displayName": "EG", "locationType": "Floor", "iconID": -1, "functions": [], "locations": [
             {"displayName": "Wohnzimmer", "locationType": "Room", "iconID": -1, "functions": ["a029"], "locations": []},
             {"displayName": "Küche", "locationType": "Room", "iconID": -1, "functions": ["b001", "c001"], "locations": []},
             {"displayName": "Schlafzimmer", "locationType": "Room", "iconID": -1, "functions": ["d003"], "locations": []}]},
-        {"displayName": "Luftgüte", "locationType": "Floor", "iconID": -1, "functions": ["d001", "e001", "f001"], "locations": []}]}],
+        {"displayName": "Luftgüte", "locationType": "Floor", "iconID": -1, "functions": ["d001", "e001", "f001"], "locations": []},
+        {"displayName": "Jalousie", "locationType": "Floor", "iconID": -1, "functions": ["g001", "h001"], "locations": []}]}],
 }
 
 
@@ -71,7 +81,8 @@ def make_cert(cn="x1-test"):
 class FakeX1:
     def __init__(self, tmp_path, version=3):
         self.version = version
-        self.values = {"a02a": "1", "a02b": "20", "b002": "0", "c002": "11.5", "d002": "1792", "e002": "55.437", "f002": "19.54", "f003": "19.5"}
+        self.values = {"a02a": "1", "a02b": "20", "b002": "0", "c002": "11.5", "d002": "1792", "e002": "55.437", "f002": "19.54", "f003": "19.5",
+                       "g002": "", "h002": "", "h003": "0", "h004": ""}
         self.tokens: set[str] = set()
         self.log: list[tuple[str, str, str]] = []  # (Methode, Pfad+Query, Authorization-Schema)
         self.cert_pem, key_pem, self.fingerprint = make_cert()
@@ -152,6 +163,8 @@ class FakeX1:
             if uid not in dps:
                 return self.err(h, 401, "invalidAuth")
             if method == "GET":
+                if self.values[uid] == "":  # wie X1 Firmware 3.0: Einzelabruf ohne Wert -> 500
+                    return self.err(h, 500, "generic", "Get value failed.")
                 return self.reply(h, 200, {"values": [{"uid": uid, "value": self.values[uid]}]})
             if method == "PUT":
                 if not dps[uid]["canWrite"]:

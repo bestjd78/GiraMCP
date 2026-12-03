@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gira MCP</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --ink:#1b1f24; --muted:#66707b; --line:#e3e6ea; --soft:#eef0f3;
+  --accent:#1f7a52; --accent-ink:#ffffff; --ok:#2fb36d; --warn:#d99a00; --err:#d93f45; --info:#3b6fd6;
+  --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif; font-size:14px; color:var(--ink); background:var(--bg);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#15181c; --panel:#1d2126; --ink:#e7eaee; --muted:#9aa3ad; --line:#2c3238; --soft:#252a30;
+        --accent:#3fae7a; --accent-ink:#0d1512; --shadow:none}
+}
+*{box-sizing:border-box}
+body{margin:0; display:grid; grid-template-columns:220px 1fr; min-height:100vh}
+nav{background:var(--panel); border-right:1px solid var(--line); padding:18px 12px; display:flex; flex-direction:column; gap:2px;
+    position:sticky; top:0; height:100vh; overflow:auto}
+.brand{display:flex; align-items:center; gap:10px; padding:4px 10px 18px}
+.brand svg{flex:none}
+.brand b{font-size:15px}
+.brand small{display:block; color:var(--muted); font-size:12px}
+nav button{all:unset; cursor:pointer; padding:9px 12px; border-radius:8px; color:var(--muted); display:flex; align-items:center; gap:10px}
+nav button:hover{background:var(--soft); color:var(--ink)}
+nav button[aria-current=true]{background:var(--soft); color:var(--ink); font-weight:600}
+nav button:focus-visible{outline:2px solid var(--accent)}
+nav .spacer{flex:1}
+nav .foot{font-size:12px; color:var(--muted); padding:8px 12px; line-height:1.5}
+main{padding:28px 34px 60px; max-width:1180px; width:100%}
+h1{font-size:22px; margin:0 0 4px; font-weight:650}
+.sub{color:var(--muted); margin:0 0 22px}
+h2{font-size:15px; margin:0 0 12px; font-weight:650}
+.grid{display:grid; gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:980px){.g2,.g3{grid-template-columns:1fr} body{grid-template-columns:64px 1fr} nav .label,.brand div,nav .foot{display:none}}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow)}
+.row{display:flex; align-items:center; gap:12px}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.dot{width:10px; height:10px; border-radius:50%; flex:none; background:var(--muted)}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+.big{font-size:18px; font-weight:650}
+.kv{display:grid; grid-template-columns:120px 1fr; gap:6px 12px; margin-top:12px}
+.kv dt{color:var(--muted)} .kv dd{margin:0; font-variant-numeric:tabular-nums}
+button.btn{all:unset; cursor:pointer; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel); font-weight:550; white-space:nowrap}
+button.btn:hover{background:var(--soft)}
+button.btn.primary{background:var(--accent); color:var(--accent-ink); border-color:transparent}
+button.btn.primary:hover{filter:brightness(1.07)}
+button.btn:disabled{opacity:.5; cursor:default}
+button.btn:focus-visible,.seg button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+/* Schalter */
+.switch{position:relative; width:46px; height:26px; flex:none}
+.switch input{opacity:0; width:0; height:0}
+.switch span{position:absolute; inset:0; border-radius:13px; background:var(--line); transition:.15s; cursor:pointer}
+.switch span:before{content:""; position:absolute; width:20px; height:20px; left:3px; top:3px; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span:before{transform:translateX(20px)}
+.switch input:focus-visible + span{outline:2px solid var(--accent); outline-offset:2px}
+.toggle-card{display:flex; gap:14px; align-items:flex-start}
+.toggle-card p{margin:4px 0 0; color:var(--muted); line-height:1.45}
+.toggle-card.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+/* Tabellen */
+table{width:100%; border-collapse:collapse}
+th{font-weight:600; color:var(--muted); font-size:12px; text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--panel)}
+td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:middle}
+tr:last-child td{border-bottom:none}
+td.num{text-align:right; font-variant-numeric:tabular-nums}
+.room-head td{background:var(--soft); font-weight:600; font-size:12px; color:var(--muted); padding:6px 10px}
+.badge{display:inline-block; padding:2px 8px; border-radius:99px; font-size:11.5px; background:var(--soft); color:var(--muted); white-space:nowrap}
+.badge.w{background:color-mix(in srgb,var(--warn) 18%,transparent); color:color-mix(in srgb,var(--warn) 80%,var(--ink))}
+.badge.e{background:color-mix(in srgb,var(--err) 15%,transparent); color:var(--err)}
+.badge.o{background:color-mix(in srgb,var(--ok) 15%,transparent); color:color-mix(in srgb,var(--ok) 75%,var(--ink))}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden}
+.seg button{all:unset; cursor:pointer; padding:5px 10px; font-size:12.5px; color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink); color:var(--panel)}
+.seg button[aria-pressed=true].w{background:var(--warn); color:#1b1f24}
+.seg button:disabled{opacity:.35; cursor:default}
+.toolbar{display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap}
+input[type=search],input[type=text],input[type=password],input[type=number],select{font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-width:0}
+input[type=search]{width:300px}
+.expander{all:unset; cursor:pointer; width:22px; text-align:center; color:var(--muted)}
+.dps td{background:color-mix(in srgb,var(--soft) 55%,transparent); font-size:13px}
+.dps td:first-child{padding-left:42px}
+.mono{font-family:"Cascadia Mono",Consolas,monospace; font-size:12.5px}
+.log td{font-size:13px}
+.log tr.write td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.log tr.fail td:first-child{box-shadow:inset 3px 0 0 var(--err)}
+.empty{padding:30px; text-align:center; color:var(--muted)}
+.banner{display:flex; gap:12px; align-items:center; padding:12px 14px; border-radius:var(--radius); margin-bottom:16px; border:1px solid var(--line); background:var(--panel)}
+.banner.warn{border-color:color-mix(in srgb,var(--warn) 50%,var(--line)); background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
+.banner.err{border-color:color-mix(in srgb,var(--err) 50%,var(--line)); background:color-mix(in srgb,var(--err) 7%,var(--panel))}
+.banner .grow{flex:1}
+form.settings{display:grid; grid-template-columns:160px minmax(0,420px); gap:12px 16px; align-items:center}
+form.settings label{color:var(--muted)}
+.radios{display:flex; flex-direction:column; gap:8px}
+.radios label{color:var(--ink)!important; display:flex; gap:8px; align-items:center}
+.hint{background:var(--soft); border-radius:8px; padding:12px 14px; line-height:1.5; color:var(--ink)}
+.stat{font-size:26px; font-weight:650; font-variant-numeric:tabular-nums}
+#toast{position:fixed; right:22px; bottom:22px; background:var(--ink); color:var(--panel); padding:10px 14px; border-radius:8px; opacity:0; transform:translateY(8px); transition:.2s; pointer-events:none; max-width:420px}
+#toast.show{opacity:1; transform:none}
+#toast.err{background:var(--err); color:#fff}
+.hidden{display:none!important}
+.spin{display:inline-block; width:14px; height:14px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:s 0.8s linear infinite; vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<nav aria-label="Bereiche">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="14" fill="#20252b"/><path d="M32 14 14 30h36z" fill="#ebeef1"/><rect x="19" y="30" width="26" height="18" fill="#ebeef1"/><circle id="brandDot" cx="48" cy="46" r="10" fill="#8a919a" stroke="#20252b" stroke-width="3"/></svg>
+    <div><b>Gira MCP</b><small id="brandState">…</small></div>
+  </div>
+  <button data-page="overview" aria-current="true">◉ <span class="label">Übersicht</span></button>
+  <button data-page="rights">⚿ <span class="label">Rechte</span></button>
+  <button data-page="log">☰ <span class="label">Protokoll</span></button>
+  <button data-page="diag">✚ <span class="label">Diagnose</span></button>
+  <button data-page="settings">⚙ <span class="label">Einstellungen</span></button>
+  <div class="spacer"></div>
+  <div class="foot" id="footPath"></div>
+</nav>
+
+<main>
+<!-- Übersicht -->
+<section id="page-overview">
+  <h1>Übersicht</h1>
+  <p class="sub">Was Claude über den Gira X1 darf und was gerade passiert.</p>
+  <div id="ovBanners"></div>
+  <div class="grid g2">
+    <div class="card">
+      <div class="row between"><h2>Gira X1</h2><button class="btn" id="btnCheck">Verbindung prüfen</button></div>
+      <div class="row"><span class="dot" id="x1Dot"></span><span class="big" id="x1Title">…</span></div>
+      <dl class="kv" id="x1Kv"></dl>
+    </div>
+    <div class="card">
+      <h2>Claude-Verbindungen</h2>
+      <div id="servers"></div>
+    </div>
+    <div class="card toggle-card">
+      <label class="switch"><input type="checkbox" id="swMcp" aria-labelledby="swMcpL"><span></span></label>
+      <div><b id="swMcpL">MCP aktiv</b><p>Aus = alle Gira-Tools antworten „pausiert“. Claude muss dafür nicht neu starten.</p></div>
+    </div>
+    <div class="card toggle-card" id="writeCard">
+      <label class="switch"><input type="checkbox" id="swWrite" aria-labelledby="swWriteL"><span></span></label>
+      <div><b id="swWriteL">Schreiben erlaubt</b><p id="writeText">Claude darf nur Datenpunkte schalten, die unter „Rechte“ freigegeben sind.</p></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="row between"><h2>Letzte Aktivität</h2><button class="btn" data-goto="log">Ganzes Protokoll</button></div>
+    <div id="ovLog"></div>
+  </div>
+</section>
+
+<!-- Rechte -->
+<section id="page-rights" class="hidden">
+  <h1>Rechte</h1>
+  <p class="sub">Pro Funktion festlegen, ob Claude sie sieht, nur liest oder auch schalten darf. Änderungen gelten sofort.</p>
+  <div id="rightsBanner"></div>
+  <div class="toolbar">
+    <input type="search" id="rSearch" placeholder="Suchen: Name oder Raum" aria-label="Funktionen suchen">
+    <div class="seg" id="rFilter" role="group" aria-label="Filter">
+      <button aria-pressed="true" data-f="all">Alle</button><button data-f="read">Lesen</button><button data-f="write">Schreiben</button><button data-f="hidden">Verborgen</button>
+    </div>
+    <span class="muted small" id="rCount"></span>
+  </div>
+  <div class="card" style="padding:0; overflow:auto; max-height:calc(100vh - 230px)">
+    <table id="rTable"><thead><tr><th style="width:34px"></th><th>Funktion</th><th>Typ</th><th style="width:250px">Zugriff</th></tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- Protokoll -->
+<section id="page-log" class="hidden">
+  <h1>Protokoll</h1>
+  <p class="sub">Jeder Aufruf von Claude: wann, welches Tool, womit, mit welchem Ergebnis. Aktualisiert sich alle 2 Sekunden.</p>
+  <div class="toolbar">
+    <div class="seg" id="lFilter" role="group" aria-label="Filter">
+      <button aria-pressed="true" data-f="all">Alle</button><button data-f="write">Schreiben</button><button data-f="fail">Fehler</button>
+    </div>
+    <input type="search" id="lSearch" placeholder="Suchen" aria-label="Protokoll durchsuchen">
+    <span class="grow"></span>
+    <button class="btn" id="btnCsv">Als CSV speichern</button>
+  </div>
+  <div class="card" style="padding:0; overflow:auto; max-height:calc(100vh - 220px)">
+    <table class="log" id="lTable"><thead><tr><th style="width:150px">Zeit</th><th>Client</th><th>Tool</th><th>Argumente</th><th>Ergebnis</th><th class="num">ms</th></tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- Diagnose -->
+<section id="page-diag" class="hidden">
+  <h1>Diagnose</h1>
+  <p class="sub">Liest alle Datenpunkte einmal und zeigt, welche keinen Wert liefern und warum.</p>
+  <div class="toolbar"><button class="btn primary" id="btnDiag">Diagnose starten</button><span id="diagBusy" class="muted"></span></div>
+  <div id="diagOut"></div>
+</section>
+
+<!-- Einstellungen -->
+<section id="page-settings" class="hidden">
+  <h1>Einstellungen</h1>
+  <p class="sub">Verbindung zum X1, Einbindung in Claude und Autostart.</p>
+  <div class="grid">
+    <div class="card">
+      <h2>Verbindung zum Gira X1</h2>
+      <form class="settings" id="sForm" autocomplete="off">
+        <label for="sHost">IP-Adresse</label><input type="text" id="sHost" required>
+        <label for="sPort">Port</label><input type="number" id="sPort" min="1" max="65535" style="width:110px">
+        <label for="sUser">Benutzer</label><input type="text" id="sUser" required>
+        <label for="sPw">Passwort</label><input type="password" id="sPw" placeholder="unverändert">
+        <label>Zertifikat</label>
+        <div class="radios">
+          <label><input type="radio" name="tls" value="fingerprint"> Fingerabdruck prüfen (empfohlen)</label>
+          <div class="row" id="fpRow"><input type="text" id="sFp" class="mono" style="flex:1" placeholder="AA:BB:…" aria-label="Fingerabdruck"><button type="button" class="btn" id="btnFp">Vom Gerät holen</button></div>
+          <label><input type="radio" name="tls" value="ca_file"> Zertifikatsdatei (PEM)</label>
+          <input type="text" id="sCa" placeholder="x1.pem (relativ zur config.toml)" aria-label="Zertifikatsdatei">
+          <label><input type="radio" name="tls" value="insecure"> Nicht prüfen (nur zum Ausprobieren)</label>
+        </div>
+        <span></span><div class="row"><button class="btn primary" type="submit">Speichern und testen</button><span id="sMsg" class="muted"></span></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>In Claude einbinden</h2>
+      <div id="claudeList"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="btnClaude">In Claude eintragen</button><span class="muted small">Danach Claude einmal komplett neu starten (Tray → Beenden).</span></div>
+    </div>
+    <div class="card toggle-card" id="autoCard">
+      <label class="switch"><input type="checkbox" id="swAuto" aria-labelledby="swAutoL"><span></span></label>
+      <div><b id="swAutoL">Mit Windows starten</b><p>Startet nur das Tray-Symbol, ohne Fenster.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const qs = new URLSearchParams(location.search);
+if (qs.get("t")) { sessionStorage.setItem("t", qs.get("t")); history.replaceState(null, "", "/"); }
+const TOKEN = sessionStorage.getItem("t") || "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtTime = ts => ts ? new Date(ts*1000).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "–";
+const ago = ts => { if(!ts) return "–"; const s=Math.round(Date.now()/1000-ts); if(s<60) return `vor ${s} s`; if(s<3600) return `vor ${Math.round(s/60)} min`; if(s<86400) return `vor ${Math.round(s/3600)} h`; return fmtTime(ts); };
+
+async function api(path, body) {
+  const r = await fetch(path, {method: body===undefined?"GET":"POST", headers:{"X-Token":TOKEN,"Content-Type":"application/json"}, body: body===undefined?undefined:JSON.stringify(body)});
+  const ct = r.headers.get("Content-Type")||"";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((data && data.error) || data || r.statusText);
+  return data;
+}
+let toastT;
+function toast(msg, err=false){ const t=$("#toast"); t.textContent=msg; t.className="show"+(err?" err":""); clearTimeout(toastT); toastT=setTimeout(()=>t.className="",3500); }
+
+// ---------- Navigation ----------
+let page = "overview";
+function show(p){
+  page = p;
+  document.querySelectorAll("nav button[data-page]").forEach(b=>b.setAttribute("aria-current", b.dataset.page===p));
+  document.querySelectorAll("main > section").forEach(s=>s.classList.toggle("hidden", s.id!=="page-"+p));
+  ({overview:loadOverview, rights:loadRights, log:loadLog, diag:()=>{}, settings:loadSettings})[p]();
+}
+document.querySelectorAll("nav button[data-page]").forEach(b=>b.onclick=()=>show(b.dataset.page));
+document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>show(b.dataset.goto));
+
+// ---------- Übersicht ----------
+let ov = null;
+function statusClass(st, ovv){ if(ovv && !ovv.mcp_enabled) return "warn"; if(!st) return ""; return st.authenticated ? "ok" : "err"; }
+function renderBrand(){
+  const cls = statusClass(ov?.status, ov);
+  $("#brandDot").setAttribute("fill", {ok:"#2fb36d",warn:"#e0a400",err:"#e5484d"}[cls]||"#8a919a");
+  $("#brandState").textContent = !ov ? "…" : !ov.mcp_enabled ? "pausiert" : !ov.status ? "wird geprüft" : ov.status.authenticated ? "verbunden" : "Fehler";
+  $("#footPath").textContent = ov ? ov.config_path : "";
+}
+function logRows(entries, compact){
+  if(!entries.length) return `<div class="empty">Noch keine Aufrufe. Frag Claude z. B. „Wie ist der CO2-Wert im Schlafzimmer?“</div>`;
+  return `<table class="log"><tbody>${entries.map(e=>`<tr class="${e.write?"write":""} ${e.ok?"":"fail"}">
+    <td class="muted" style="width:${compact?110:150}px">${compact?ago(e.ts):fmtTime(e.ts)}</td>
+    ${compact?"":`<td class="small">${esc(e.client||"–")}</td>`}
+    <td><span class="mono">${esc(e.tool)}</span>${e.write?' <span class="badge w">schreibt</span>':""}</td>
+    <td class="small muted">${esc(e.args)}</td>
+    <td class="small">${e.ok?"":'<span class="badge e">Fehler</span> '}${esc(e.result)}</td>
+    ${compact?"":`<td class="num muted">${e.ms??""}</td>`}</tr>`).join("")}</tbody></table>`;
+}
+async function loadOverview(){
+  try { ov = await api("/api/overview"); } catch(e){ toast(e.message,true); return; }
+  renderBrand();
+  const st = ov.status;
+  const cls = statusClass(st);
+  $("#x1Dot").className = "dot "+cls;
+  $("#x1Title").textContent = !st ? "wird geprüft …" : st.authenticated ? (st.device_name||"Gira X1")+" verbunden" : st.reachable ? "Anmeldung fehlgeschlagen" : "nicht erreichbar";
+  $("#x1Kv").innerHTML = `<dt>Adresse</dt><dd>${esc(ov.host||"–")}</dd>`+
+    (st&&st.firmware?`<dt>Firmware</dt><dd>${esc(st.firmware)}</dd><dt>API</dt><dd>v${esc(st.api_version)}</dd>`:"")+
+    (st&&st.error?`<dt>Fehler</dt><dd>${esc(st.error.message)}</dd>`:"")+
+    `<dt>Geprüft</dt><dd>${ago(ov.status_ts)}</dd>`;
+  $("#swMcp").checked = ov.mcp_enabled;
+  $("#swWrite").checked = ov.write_enabled;
+  $("#writeCard").classList.toggle("warn", ov.write_enabled);
+  $("#writeText").textContent = ov.write_enabled
+    ? `Eingeschaltet. Claude darf ${ov.write_count} freigegebene${ov.write_count===1?"n":""} Datenpunkt${ov.write_count===1?"":"e"} schalten (Rechte).`
+    : `Aus. Claude kann nur lesen. ${ov.write_count} Datenpunkt${ov.write_count===1?" ist":"e sind"} unter „Rechte“ vorgemerkt.`;
+  $("#servers").innerHTML = ov.servers.length ? `<table><tbody>${ov.servers.map(s=>`<tr><td><span class="dot ok" style="display:inline-block;margin-right:8px"></span>${esc(s.client||"Claude (noch kein Aufruf)")}</td><td class="muted small">seit ${ago(s.started)}</td><td class="num small">${s.calls} Aufrufe</td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted">Kein laufender MCP-Server. Claude startet ihn automatisch, wenn er eingetragen ist und Claude läuft.</p>`;
+  $("#ovLog").innerHTML = logRows(ov.activity, true);
+  const b = [];
+  if(ov.config_error) b.push(`<div class="banner err"><span class="dot err"></span><span class="grow">Konfiguration unvollständig: ${esc(ov.config_error)}</span><button class="btn" data-goto2="settings">Einstellungen</button></div>`);
+  if(!ov.mcp_enabled) b.push(`<div class="banner warn"><span class="dot warn"></span><span class="grow">MCP ist pausiert – Claude bekommt keine Daten vom X1.</span></div>`);
+  if(ov.claude.length && !ov.claude.some(c=>c.current)) b.push(`<div class="banner warn"><span class="dot warn"></span><span class="grow">Gira MCP ist noch nicht (oder mit anderem Pfad) in Claude eingetragen.</span><button class="btn" data-goto2="settings">Einbinden</button></div>`);
+  $("#ovBanners").innerHTML = b.join("");
+  document.querySelectorAll("[data-goto2]").forEach(x=>x.onclick=()=>show(x.dataset.goto2));
+}
+$("#btnCheck").onclick = async ()=>{ const b=$("#btnCheck"); b.disabled=true; b.innerHTML='<span class="spin"></span> Prüfe'; try{ await api("/api/status",{}); await loadOverview(); } catch(e){ toast(e.message,true);} b.disabled=false; b.textContent="Verbindung prüfen"; };
+$("#swMcp").onchange = async e=>{ try{ ov = await api("/api/toggle",{mcp:e.target.checked}); toast(e.target.checked?"MCP ist aktiv":"MCP ist pausiert"); loadOverview(); }catch(x){ toast(x.message,true); e.target.checked=!e.target.checked; } };
+$("#swWrite").onchange = async e=>{
+  if(e.target.checked && !confirm("Schreiben einschalten? Claude kann dann die unter „Rechte“ freigegebenen Datenpunkte schalten (Licht, Jalousien, Heizung …).")){ e.target.checked=false; return; }
+  try{ await api("/api/toggle",{write:e.target.checked}); toast(e.target.checked?"Schreiben ist erlaubt":"Schreiben ist aus"); loadOverview(); if(page==="rights") loadRights(); }catch(x){ toast(x.message,true); e.target.checked=!e.target.checked; } };
+
+// ---------- Rechte ----------
+let rights = null, rFilter = "all", open = new Set(), valuesCache = {};
+async function loadRights(){
+  $("#rTable tbody").innerHTML = `<tr><td colspan="4" class="empty"><span class="spin"></span> Lade Funktionen vom X1 …</td></tr>`;
+  try { rights = await api("/api/functions"); } catch(e){ $("#rTable tbody").innerHTML = `<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`; return; }
+  $("#rightsBanner").innerHTML = rights.write_enabled ? "" : `<div class="banner"><span class="dot warn"></span><span class="grow">Schreiben ist insgesamt ausgeschaltet. Freigaben hier werden erst wirksam, wenn „Schreiben erlaubt“ an ist.</span></div>`;
+  renderRights();
+}
+function renderRights(){
+  const q = $("#rSearch").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = rights.functions.filter(f => (rFilter==="all"||f.mode===rFilter) && q.every(w => (f.name+" "+f.room+" "+f.type).toLowerCase().includes(w)));
+  $("#rCount").textContent = `${list.length} von ${rights.functions.length}`;
+  let html = "", room = null;
+  for(const f of list){
+    if(f.room!==room){ room=f.room; html += `<tr class="room-head"><td colspan="4">${esc(room||"Ohne Raum")}</td></tr>`; }
+    const isOpen = open.has(f.uid);
+    html += `<tr><td><button class="expander" data-x="${f.uid}" aria-expanded="${isOpen}" aria-label="Datenpunkte anzeigen">${isOpen?"▾":"▸"}</button></td>
+      <td>${esc(f.name)} <span class="muted small mono">${f.uid}</span></td><td><span class="badge">${esc(f.type)}</span></td>
+      <td><div class="seg" role="group" aria-label="Zugriff ${esc(f.name)}">
+        <button data-m="hidden" data-u="${f.uid}" aria-pressed="${f.mode==="hidden"}">Verborgen</button>
+        <button data-m="read" data-u="${f.uid}" aria-pressed="${f.mode==="read"}">Lesen</button>
+        <button data-m="write" data-u="${f.uid}" class="w" aria-pressed="${f.mode==="write"}" ${f.writable?"":"disabled title='Keine schaltbaren Datenpunkte'"}>Schreiben</button>
+      </div></td></tr>`;
+    if(isOpen){
+      const vals = valuesCache[f.uid];
+      for(const d of f.datapoints){
+        const v = vals && vals[d.uid];
+        const val = !vals ? '<span class="spin"></span>' : !v ? '<span class="muted">–</span>' : v.status==="ok" ? esc(v.display) : v.status==="command_only" ? '<span class="badge">Befehl</span>' : '<span class="badge w">kein Status</span>';
+        html += `<tr class="dps"><td colspan="2">${esc(d.name)} <span class="muted small mono">${d.uid}</span> <span class="muted small">${esc(d.type||"?")}</span></td>
+          <td>${val}</td>
+          <td>${d.writable?`<label class="row small"><input type="checkbox" data-dp="${d.uid}" ${d.write?"checked":""} ${f.mode==="hidden"?"disabled":""}> schreiben erlaubt</label>`:`<span class="muted small">${d.can_write?"Typ nicht schreibbar":"nur lesen"}</span>`}</td></tr>`;
+      }
+    }
+  }
+  $("#rTable tbody").innerHTML = html || `<tr><td colspan="4" class="empty">Nichts gefunden.</td></tr>`;
+}
+$("#rTable").addEventListener("click", async e=>{
+  const x = e.target.closest("[data-x]");
+  if(x){ const u=x.dataset.x; if(open.has(u)) open.delete(u); else { open.add(u); if(!valuesCache[u]) loadValues(u); } renderRights(); return; }
+  const m = e.target.closest("[data-m]");
+  if(m && !m.disabled){
+    try{ await api("/api/mode",{uid:m.dataset.u, mode:m.dataset.m}); const f=rights.functions.find(f=>f.uid===m.dataset.u);
+      rights = await api("/api/functions"); renderRights(); toast(`${f.name}: ${({hidden:"verborgen",read:"nur lesen",write:"lesen und schreiben"})[m.dataset.m]}`); }
+    catch(err){ toast(err.message,true); }
+  }
+});
+$("#rTable").addEventListener("change", async e=>{
+  const c = e.target.closest("[data-dp]"); if(!c) return;
+  try{ await api("/api/datapoint",{uid:c.dataset.dp, write:c.checked}); rights = await api("/api/functions"); renderRights(); }
+  catch(err){ toast(err.message,true); c.checked=!c.checked; }
+});
+async function loadValues(u){
+  try{ const r = await api("/api/values?f="+encodeURIComponent(u)); const m={}; for(const v of r.values){ m[v.uid]=v; } valuesCache[u]=m; }
+  catch(e){ valuesCache[u]={}; }
+  if(page==="rights") renderRights();
+}
+$("#rSearch").oninput = renderRights;
+$("#rFilter").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; rFilter=b.dataset.f; $("#rFilter").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderRights(); };
+
+// ---------- Protokoll ----------
+let lFilter="all", logEntries=[];
+async function loadLog(){
+  try{ logEntries = (await api("/api/activity?limit=500")).entries; }catch(e){ return; }
+  renderLog();
+}
+function renderLog(){
+  const q = $("#lSearch").value.trim().toLowerCase();
+  const list = logEntries.filter(e => (lFilter==="all" || (lFilter==="write"&&e.write) || (lFilter==="fail"&&!e.ok)) && (!q || JSON.stringify(e).toLowerCase().includes(q)));
+  $("#lTable tbody").innerHTML = list.length ? list.map(e=>`<tr class="${e.write?"write":""} ${e.ok?"":"fail"}"><td class="muted">${fmtTime(e.ts)}</td><td class="small">${esc(e.client||"–")}</td>
+    <td><span class="mono">${esc(e.tool)}</span>${e.write?' <span class="badge w">schreibt</span>':""}</td><td class="small muted">${esc(e.args)}</td>
+    <td class="small">${e.ok?"":'<span class="badge e">Fehler</span> '}${esc(e.result)}</td><td class="num muted">${e.ms??""}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">Keine Einträge.</td></tr>`;
+}
+$("#lFilter").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; lFilter=b.dataset.f; $("#lFilter").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderLog(); };
+$("#lSearch").oninput = renderLog;
+$("#btnCsv").onclick = async ()=>{ try{ const r = await fetch("/api/activity.csv",{headers:{"X-Token":TOKEN}}); const blob = await r.blob(); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="gira-mcp-protokoll.csv"; a.click(); URL.revokeObjectURL(a.href);}catch(e){toast(e.message,true);} };
+
+// ---------- Diagnose ----------
+$("#btnDiag").onclick = async ()=>{
+  const b=$("#btnDiag"); b.disabled=true; $("#diagBusy").innerHTML='<span class="spin"></span> Lese alle Datenpunkte …';
+  try{
+    const d = await api("/api/diagnose",{});
+    $("#diagOut").innerHTML = `<div class="grid g3" style="margin-bottom:16px">
+        <div class="card"><div class="muted small">Mit Wert</div><div class="stat">${d.ok}</div></div>
+        <div class="card"><div class="muted small">Reine Befehle (normal)</div><div class="stat">${d.command_only}</div></div>
+        <div class="card"><div class="muted small">Ohne Status</div><div class="stat" style="color:${d.no_status_yet.length?"var(--warn)":"inherit"}">${d.no_status_yet.length}</div></div></div>`+
+      (d.no_status_yet.length?`<div class="hint" style="margin-bottom:16px">${esc(d.hint)}</div>
+        <div class="card" style="padding:0"><table><thead><tr><th>Datenpunkt</th><th>Raum</th><th>Typ</th><th>UID</th></tr></thead><tbody>
+        ${d.no_status_yet.map(r=>`<tr><td>${esc(r.label)}</td><td class="muted">${esc(r.room||"–")}</td><td><span class="badge">${esc(r.type||"?")}</span></td><td class="mono">${esc(r.uid)}</td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="hint">Alle lesbaren Datenpunkte liefern einen Wert.</div>`)+
+      (d.errors.length?`<h2 style="margin-top:18px">Fehler</h2><div class="card">${d.errors.map(e=>`<div>${esc(e.label)}: ${esc(e.error)}</div>`).join("")}</div>`:"");
+  }catch(e){ toast(e.message,true); }
+  b.disabled=false; $("#diagBusy").textContent="";
+};
+
+// ---------- Einstellungen ----------
+async function loadSettings(){
+  let s; try{ s = await api("/api/settings"); }catch(e){ toast(e.message,true); return; }
+  $("#sHost").value=s.host; $("#sPort").value=s.port; $("#sUser").value=s.username; $("#sPw").value="";
+  $("#sPw").placeholder = s.password_set ? "unverändert" : "Passwort eingeben";
+  $("#sFp").value=s.fingerprint; $("#sCa").value=s.ca_file;
+  document.querySelectorAll("input[name=tls]").forEach(r=>r.checked = r.value===(s.tls_mode==="none"?"fingerprint":s.tls_mode));
+  if(!ov) ov = await api("/api/overview");
+  $("#claudeList").innerHTML = ov.claude.length ? ov.claude.map(c=>`<div class="row" style="margin:6px 0"><span class="dot ${c.current?"ok":c.registered?"warn":""}"></span><span>${esc(c.kind)}: ${c.current?"eingetragen":c.registered?"eingetragen, aber anderer Pfad":"nicht eingetragen"}</span><span class="muted small mono" style="margin-left:auto">${esc(c.file)}</span></div>`).join("")
+    : `<p class="muted">Keine Claude-Desktop-Installation gefunden.</p>`;
+  const auto = ov.autostart;
+  $("#autoCard").classList.toggle("hidden", auto===null);
+  $("#swAuto").checked = !!auto;
+}
+$("#sForm").onsubmit = async e=>{
+  e.preventDefault();
+  const body = {host:$("#sHost").value, port:+$("#sPort").value||443, username:$("#sUser").value, password:$("#sPw").value,
+    tls_mode:(document.querySelector("input[name=tls]:checked")||{}).value, fingerprint:$("#sFp").value, ca_file:$("#sCa").value};
+  $("#sMsg").innerHTML='<span class="spin"></span> speichere und teste …';
+  try{ const r = await api("/api/settings", body); const st=r.status;
+    $("#sMsg").textContent = st.authenticated ? "Gespeichert – Verbindung und Anmeldung ok." : "Gespeichert, aber: "+(st.error?st.error.message:"keine Verbindung");
+    $("#sPw").value=""; ov=null; }
+  catch(x){ $("#sMsg").textContent=""; toast(x.message,true); }
+};
+$("#btnFp").onclick = async ()=>{ try{ const r = await api("/api/fingerprint",{host:$("#sHost").value, port:+$("#sPort").value||443});
+  $("#sFp").value=r.fingerprint; document.querySelector("input[name=tls][value=fingerprint]").checked=true; toast("Fingerabdruck übernommen – bitte speichern"); }catch(e){ toast(e.message,true);} };
+$("#btnClaude").onclick = async ()=>{ if(!confirm("Gira MCP in Claude Desktop eintragen? Die bisherige Datei wird als .bak-giramcp gesichert.")) return;
+  try{ await api("/api/claude",{}); ov=null; await loadSettings(); toast("Eingetragen – Claude bitte einmal komplett neu starten"); }catch(e){ toast(e.message,true);} };
+$("#swAuto").onchange = async e=>{ try{ await api("/api/autostart",{on:e.target.checked}); toast(e.target.checked?"Startet mit Windows":"Autostart aus"); }catch(x){ toast(x.message,true); e.target.checked=!e.target.checked; } };
+
+// ---------- Aktualisierung ----------
+setInterval(()=>{ if(document.hidden) return; if(page==="overview") loadOverview(); if(page==="log") loadLog(); }, 2000);
+show("overview");
+</script>
+</body>
+</html>

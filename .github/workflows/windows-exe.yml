@@ -7,9 +7,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -e ".[test]" "mcp[cli]>=2,<3" pyinstaller
+      - run: pip install -e ".[test,app]" "mcp[cli]>=2,<3" pyinstaller
       - run: python -m pytest -q
-      - run: pyinstaller --onefile --name gira-mcp --collect-all mcp --collect-all mcp_types gira_exe.py
+      - run: python -c "from gira_mcp.app import _icon_image; _icon_image('#2fb36d').save('gira-mcp.ico', sizes=[(16,16),(32,32),(48,48),(64,64)])"
+      - run: pyinstaller --onefile --windowed --name gira-mcp --icon gira-mcp.ico --collect-all mcp --collect-all mcp_types --hidden-import pystray._win32 --add-data "gira_mcp/ui.html;gira_mcp" gira_exe.py
       - run: python tests/smoke_exe.py dist\gira-mcp.exe
         timeout-minutes: 3
       - uses: actions/upload-artifact@v4

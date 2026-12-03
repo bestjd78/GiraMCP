@@ -4,6 +4,9 @@ Lokaler [MCP](https://modelcontextprotocol.io)-Server (Python, offizielles MCP S
 über die **Gira IoT REST API** anbindet: Räume/Funktionen/Datenpunkte abfragen, Werte lesen und – nur nach ausdrücklicher
 Freigabe – einzelne Datenpunkte schreiben (Licht, Dimmer, …).
 
+Dazu gehört eine **Windows-App** (dieselbe `gira-mcp.exe`, per Doppelklick): Tray-Symbol mit Ampel, MCP an/aus, Schreiben an/aus,
+Rechte pro Funktion/Datenpunkt, Live-Protokoll aller Claude-Aufrufe, Diagnose und Einrichtung – siehe [Die App](#die-app).
+
 ## Tools
 
 | Tool | Zweck |
@@ -13,8 +16,14 @@ Freigabe – einzelne Datenpunkte schreiben (Licht, Dimmer, …).
 | `gira_get_datapoints(function_uid)` | Datenpunkte mit UID, Name, sprechendem Namen, Datentyp, Einheit, Operationen `read`/`write`/`event`, `write_enabled` |
 | `gira_read_value(uid)` | aktueller Wert eines Datenpunkts mit Zahl, Einheit und Anzeige (z. B. `1792 ppm`, `ein`) |
 | `gira_read_values(query?, room?, function_uids?, limit=40)` | viele Werte auf einmal, z. B. `query="co2"`, `query="feuchte"`, `room="Zentral / Heizung"`; eine Anfrage pro Funktion |
-| `gira_write_value(uid, value)` | **nur sichtbar, wenn freigeschaltet** (siehe unten) |
-| `gira_set(function, value, datapoint?)` | **nur sichtbar, wenn freigeschaltet**: schreibt per Funktionsname statt UID, z. B. `function="Licht Küche Decke", datapoint="Brightness", value=40` |
+| `gira_diagnose()` | alle Datenpunkte einmal lesen: wie viele haben einen Wert, wie viele sind reine Befehle, welche liefern (noch) keinen Status |
+| `gira_write_value(uid, value)` | schreibt – **nur wenn Schreiben eingeschaltet und der Datenpunkt freigegeben ist** (siehe unten) |
+| `gira_set(function, value, datapoint?)` | wie oben, aber per Funktionsname statt UID, z. B. `function="Licht Küche Decke", datapoint="Brightness", value=40` |
+
+**Status leerer Werte** (`status` in jeder Leseantwort): `ok`; `command_only` = reiner Befehl ohne Status (Trigger, Szene, Step-Up-Down …);
+`no_status_yet` = der X1 hat seit seinem Start keinen Wert bekommen. Die API kann **keinen Wert vom Bus anfordern** (kein GroupValueRead);
+Abhilfe im Projekt: in der ETS am Status-Objekt das L-Flag setzen und im GPA die Initialisierung „vom Bus lesen“ wählen.
+Der X1 (Firmware 3.0) beantwortet den Einzelabruf eines solchen Datenpunkts mit HTTP 500 „Get value failed“; das wird als `no_status_yet` gemeldet.
 
 **Einheiten** liefert die API nicht. Sie werden abgeleitet: aus dem Datentyp (`Temperature` → °C, `Percent` → %, `Lux` → lx), bei
 `Float`/`Integer` aus dem Funktionsnamen (CO2 → ppm, Luftfeuchte/Feuchtigkeit → %, Temperatur → °C, Wind → m/s). Unbekannt bleibt `null`.
@@ -30,7 +39,7 @@ Voraussetzung: Python ≥ 3.11 (das MCP SDK 2.x verlangt es). Das virtuelle Envi
 
 ```bash
 python3.12 -m venv ~/.venvs/gira-mcp
-~/.venvs/gira-mcp/bin/pip install -e ".[test]"
+~/.venvs/gira-mcp/bin/pip install -e ".[test,app]"
 cp config.example.toml config.toml && chmod 600 config.toml
 ```
 
@@ -48,9 +57,20 @@ Das Passwort darf stattdessen in `GIRA_PASSWORD` stehen.
   Zertifikat (Fingerabdruck anzeigen: `openssl x509 -in x1.pem -noout -fingerprint -sha256`).
 * `insecure_skip_verify = true`: keine Prüfung, nur zum Ausprobieren.
 
-**Schreiben** ist aus. Es gibt erst Schreibtools, wenn `[write] enabled = true` **und** `datapoints = ["a02b", …]` nicht leer ist.
-Geschrieben werden kann nur an diese **Datenpunkt**-UIDs (nicht Funktions-UIDs; siehe `gira_get_datapoints`), und nur wenn die API
-den Datenpunkt als `canWrite` meldet. Das gilt genauso für `gira_set`.
+**Schreiben** ist aus. Geschrieben wird erst, wenn `[write] enabled = true` ist **und** der Datenpunkt in `datapoints = ["a02b", …]` steht
+(**Datenpunkt**-UIDs, nicht Funktions-UIDs; siehe `gira_get_datapoints`), und nur wenn die API ihn als `canWrite` meldet. Die Schreibtools
+sind immer gelistet, damit eine Freigabe ohne Neustart von Claude wirkt; ohne Freigabe lehnen sie ab.
+
+**Weitere Abschnitte** (pflegt normalerweise die App):
+```toml
+[mcp]
+enabled = true            # Hauptschalter; false = alle Tools außer gira_status antworten „pausiert“
+[access]
+hidden = ["a00i"]         # Funktionen, die Claude nicht sieht
+```
+
+**Kein Neustart nötig:** Der Server liest `config.toml` bei jedem Tool-Aufruf neu, wenn sich die Datei geändert hat. Ist die neue Datei
+fehlerhaft, bleibt die letzte gültige aktiv (`gira_status` meldet dann `config_warning`).
 
 ## Start
 
@@ -83,7 +103,9 @@ Claude Code: `claude mcp add gira-x1 -- ~/.venvs/gira-mcp/bin/python -m gira_mcp
 Die Tests laufen gegen einen simulierten X1 ([tests/fake_x1.py](tests/fake_x1.py), HTTPS mit selbstsigniertem Zertifikat, v3 und v2).
 Sie decken ab: Anmeldung, Funktionsliste inkl. Raumfilter, Lesen, v2-Fallback, Token-Erneuerung, Auth-/TLS-/Verbindungsfehler,
 Schreibsperre, freigegebene Schreibvorgänge samt Wertprüfung, Schreiben per Name (`gira_set`), Sammelabfrage mit Einheiten
-und zusammengefassten Datenpunkten (`gira_read_values`), und einen echten `stdio`-Start des Servers durch einen MCP-Client.
+und zusammengefassten Datenpunkten (`gira_read_values`), Status leerer Werte und `gira_diagnose`, Neuladen der Konfiguration ohne
+Neustart (Hauptschalter, verborgene Funktionen, Schreibfreigabe), Aktivitätsprotokoll, die App-API ([tests/test_app.py](tests/test_app.py):
+Token- und Host-Prüfung, Rechte, Schalter, Einstellungen, Fingerabdruck, Eintrag in Claude) und einen echten `stdio`-Start des Servers.
 
 ## Welche API-Version? (Abschnittsverweise)
 
@@ -114,7 +136,10 @@ Ableitung für den Server:
 
 ## Sicherheit
 
-* Standard ist Lesemodus; Schreibtool nur mit `enabled = true` und UID-Freigabeliste.
+* Standard ist Lesemodus; geschrieben wird nur mit `enabled = true` und UID-Freigabeliste.
+* Die App ist nur auf `127.0.0.1` erreichbar und nur mit einem zufälligen Token (steht in der URL, die sie selbst öffnet); fremde `Host`-Header
+  werden abgewiesen (Schutz gegen DNS-Rebinding). Das Passwort wird nie an die Oberfläche zurückgegeben.
+* Jeder Tool-Aufruf landet in `activity.jsonl` (neben der `config.toml`, rotiert bei ~2 MB) – ohne Passwort oder Token.
 * UIDs werden gegen `^[a-z][a-z0-9]{1,15}$` geprüft (kein Einschleusen von Pfaden in die URL).
 * Passwort und Token erscheinen weder in MCP-Antworten noch in Logs (Fehlertexte werden bereinigt, `httpx`-Request-Logging ist aus, ein Log-Filter
   maskiert `token=…`/`Bearer …`). Logs gehen nur nach stderr, stdout gehört dem MCP-Protokoll. Bei v2 steht der Token trotzdem in der URL der
@@ -127,9 +152,27 @@ Ableitung für den Server:
   können Kanal-/Datenpunktnamen abweichen; dann ist der Typ `null`, Lesen funktioniert, Schreiben wird abgelehnt.
 * Die v2-PDF wurde für die Endpunkte (§2–§7) ausgewertet, die Kanaltabelle §9.2 nicht Zeile für Zeile verglichen.
 
+## Die App
+
+Doppelklick auf `gira-mcp.exe` (oder `python -m gira_mcp.app [config.toml]`) startet die App: ein Tray-Symbol (Haus mit Ampel: grün =
+verbunden, gelb = pausiert, rot = Fehler) und ein Fenster (Edge im App-Modus, Oberfläche unter `http://127.0.0.1:8765`). Ein zweiter
+Doppelklick öffnet nur das Fenster der laufenden App. Startet Claude dieselbe EXE (mit Pipe auf stdin und Konfigurationspfad), läuft sie
+als MCP-Server.
+
+| Seite | Inhalt |
+|---|---|
+| Übersicht | Verbindung zum X1, laufende Claude-Verbindungen (Client, seit wann, Aufrufe), Schalter **MCP aktiv** und **Schreiben erlaubt**, letzte Aufrufe |
+| Rechte | jede Funktion *verborgen / lesen / schreiben*, aufklappbar mit Live-Werten und Schreibfreigabe pro Datenpunkt; Suche, Filter |
+| Protokoll | alle Aufrufe (Zeit, Client, Tool, Argumente, Ergebnis, Dauer), Filter Schreiben/Fehler, CSV-Export |
+| Diagnose | alle Datenpunkte lesen; zeigt, welche keinen Status liefern, mit Hinweis zur Abhilfe |
+| Einstellungen | IP, Benutzer, Passwort, Zertifikat (Fingerabdruck per Klick vom Gerät holen), **In Claude eintragen** (auch Store-Version), Autostart |
+
+Tray-Menü: Öffnen, MCP aktiv, Schreiben erlaubt, Beenden. Alle Schalter wirken sofort, ohne Claude neu zu starten.
+Ideen für weitere Ausbaustufen: [docs/APP-KONZEPT.md](docs/APP-KONZEPT.md).
+
 ## Windows (.exe)
 
-`gira-mcp.exe` ist derselbe Server als einzelne Datei, ohne installiertes Python. Bauen muss man unter Windows (PyInstaller kann nicht von macOS/Linux aus
+`gira-mcp.exe` ist Server und App als einzelne Datei, ohne installiertes Python. Bauen muss man unter Windows (PyInstaller kann nicht von macOS/Linux aus
 cross-kompilieren), entweder lokal oder über GitHub Actions:
 
 ```powershell
@@ -146,8 +189,10 @@ Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`):
 ```
 Bei der Store-Version von Claude Desktop liegt die Datei stattdessen unter
 `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json` (am sichersten: Einstellungen → Entwickler → Konfiguration bearbeiten).
-Nach Änderungen an `config.toml` oder der EXE Claude komplett beenden (Tray-Symbol → Beenden) und neu starten; die Konfiguration wird nur beim Start gelesen.
+Einfacher: in der App unter Einstellungen „In Claude eintragen“. Nach einem Austausch der EXE Claude komplett beenden (Tray-Symbol → Beenden)
+und neu starten; Änderungen an `config.toml` wirken dagegen sofort.
 `config.toml` als UTF-8 **ohne BOM** speichern (Windows-Editor tut das; `Set-Content -Encoding utf8` in PowerShell 5.1 nicht).
 
-**Status:** Unter Windows 11 gebaut und gegen einen echten X1 (Firmware 3.0.52, API v3) getestet: Anmeldung, Funktionsliste,
-Lesen einzelner und vieler Werte. Schreiben ist nur gegen den Simulator getestet. Die Tests (`pytest`) laufen unter Windows und macOS/Linux.
+**Status:** Unter Windows 11 gebaut und gegen einen echten X1 (Firmware 3.0.52, API v3) getestet: Anmeldung (auch mit Fingerabdruck),
+Funktionsliste, Lesen einzelner und vieler Werte, Diagnose, App-Oberfläche, Tray-Start, stdio-Betrieb der Fenster-EXE. Schreiben ist nur gegen
+den Simulator getestet. Die Tests (`pytest`) laufen unter Windows und macOS/Linux; das Tray-Symbol ist nur unter Windows erprobt.

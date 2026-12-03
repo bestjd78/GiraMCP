@@ -7,9 +7,11 @@ dependencies = ["mcp>=2,<3", "httpx>=0.27"]
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-asyncio"]
+app = ["pystray>=0.19", "Pillow>=10"]
 
 [project.scripts]
 gira-mcp = "gira_mcp.server:main"
+gira-mcp-app = "gira_mcp.app:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -21,3 +23,6 @@ packages = ["gira_mcp"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.setuptools.package-data]
+gira_mcp = ["ui.html"]

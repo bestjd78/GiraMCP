@@ -249,7 +249,7 @@ class GiraClient:
                 if not isinstance(d, dict) or not isinstance(d.get("uid"), str):
                     continue
                 chdef, name = CHANNELS.get(ch, {}), d.get("name")
-                d["type"] = chdef.get(name, chdef.get(DP_ALIASES.get(name), (None,)))[0]
+                d["type"], d["doc_ops"] = chdef.get(name, chdef.get(DP_ALIASES.get(name), (None, None)))
                 dps[d["uid"]] = (f, d)
         self._ui = {"uid": cfg.get("uid"), "functions": funcs, "datapoints": dps}
         return self._ui

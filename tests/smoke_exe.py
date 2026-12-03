@@ -10,7 +10,8 @@ from pathlib import Path
 
 from mcp import Client, StdioServerParameters
 
-EXPECTED = {"gira_status", "gira_list_functions", "gira_get_datapoints", "gira_read_value", "gira_read_values"}
+EXPECTED = {"gira_status", "gira_list_functions", "gira_get_datapoints", "gira_read_value", "gira_read_values",
+            "gira_diagnose", "gira_write_value", "gira_set"}
 
 
 async def main(exe: str) -> None:
