@@ -61,6 +61,9 @@ Windows-EXE. Arbeite selbstständig bis zum Ende, teste alles, und sag mir am Sc
   das Passwort nie ausgeben, nie committen (config.toml ist in .gitignore).
 
 ## Regeln
+- Das Repo kann auf einem NAS liegen (SMB unter /Volumes/…). Dann venv, PyInstaller-work UND die fertige App lokal bauen
+  (z. B. ~/Library/Caches/gira-mcp-build/{venv,work,dist}); codesign scheitert auf Netzlaufwerken oft an erweiterten
+  Attributen („resource fork … detritus not allowed“). Nur das Zip darf danach nach dist/ im Repo kopiert werden.
 - Windows-Build und -Tests nicht kaputt machen (build_exe.ps1/gira_exe.py-Verhalten unter Windows identisch lassen).
 - Kleine, nachvollziehbare Commits auf main, am Ende pushen.
 - Wenn du an einer Stelle eine Entscheidung von mir brauchst (z. B. Developer-ID), frag gezielt, sonst mach weiter.
