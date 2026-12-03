@@ -602,19 +602,36 @@ def run_tray(backend: Backend, url: str, stop_server) -> None:
     )
     icon = pystray.Icon("gira-mcp", _icon_image(COLORS["unknown"]), "Gira MCP", menu)
 
+    # macOS: Menüleiste nur vom Hauptthread aus ändern – sonst beendet AppKit den ganzen Prozess (und mit ihm die Oberfläche).
+    if sys.platform == "darwin":
+        from PyObjCTools import AppHelper
+
+        def on_main(fn):
+            AppHelper.callAfter(fn)
+    else:
+        def on_main(fn):
+            fn()
+
+    def safe_refresh():
+        try:
+            refresh()
+        except Exception:  # noqa: BLE001
+            log.exception("Tray-Symbol konnte nicht aktualisiert werden")
+
     def poll():
         while True:
             try:
                 backend.check_status()
             except Exception:  # noqa: BLE001
                 pass
-            try:
-                refresh()
-            except Exception:  # noqa: BLE001
-                pass
+            on_main(safe_refresh)
             time.sleep(60)
 
-    icon.run(setup=lambda i: (setattr(i, "visible", True), threading.Thread(target=poll, daemon=True).start()))
+    def setup(i):
+        on_main(lambda: setattr(i, "visible", True))
+        threading.Thread(target=poll, daemon=True).start()
+
+    icon.run(setup=setup)
 
 
 # ---------- Start ----------
@@ -671,14 +688,17 @@ def main(argv: list[str] | None = None) -> None:
     threading.Thread(target=backend.check_status, daemon=True).start()
     if not args.no_window:
         open_window(url)
-    if args.no_tray:
+    if not args.no_tray:
         try:
-            while True:
-                time.sleep(3600)
-        except KeyboardInterrupt:
-            stop()
-    else:
-        run_tray(backend, url, stop)
+            run_tray(backend, url, stop)
+            return
+        except Exception:  # noqa: BLE001 – ohne Tray-Symbol weiterlaufen, die Oberfläche bleibt erreichbar
+            log.exception("Tray-Symbol nicht verfügbar – die App läuft ohne weiter")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        stop()
 
 
 if __name__ == "__main__":
