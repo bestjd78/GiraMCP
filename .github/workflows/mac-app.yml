@@ -27,7 +27,13 @@ jobs:
       - name: Fehlerausgabe als Anmerkung
         if: failure()
         run: |
-          for f in tests.log build.log start.log; do
+          BIN="$HOME/Library/Caches/gira-mcp-build/dist/Gira MCP.app/Contents/MacOS/gira-mcp"
+          if [ -x "$BIN" ]; then   # Server direkt starten, damit seine eigene Fehlermeldung sichtbar wird
+            printf '[x1]\nhost="127.0.0.1"\nusername="x"\npassword="x"\n[tls]\ninsecure_skip_verify=true\n' > diag.toml
+            rc=0; "$BIN" --server "$PWD/diag.toml" </dev/null > server.log 2>&1 || rc=$?
+            echo "Exit-Code $rc" >> server.log
+          fi
+          for f in server.log tests.log build.log start.log; do
             [ -f "$f" ] && echo "::error title=$f::$(tail -n 40 "$f" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           done
       - uses: actions/upload-artifact@v4
