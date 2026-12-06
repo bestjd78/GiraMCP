@@ -14,8 +14,15 @@ from pathlib import Path
 from typing import Any
 
 UID_RE = re.compile(r"^[a-z][a-z0-9]{1,15}$")  # Gira-UIDs: 4 Zeichen, Kleinbuchstaben/Ziffern (v3 §2.1)
-# Als .exe (PyInstaller): config.toml neben der gira-mcp.exe, sonst im Projektordner
-DEFAULT_CONFIG = (Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent) / "config.toml"
+
+
+def default_config() -> Path:
+    """Windows-EXE: neben der gira-mcp.exe. macOS-App: in Application Support (nie im Bundle). Sonst im Projektordner."""
+    if getattr(sys, "frozen", False):
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "GiraMCP" / "config.toml"
+        return Path(sys.executable).parent / "config.toml"
+    return Path(__file__).resolve().parent.parent / "config.toml"
 
 
 class ConfigError(Exception):
@@ -45,7 +52,7 @@ class Config:
 
 
 def config_path(path: str | os.PathLike | None = None) -> Path:
-    return Path(path or os.environ.get("GIRA_MCP_CONFIG") or DEFAULT_CONFIG).expanduser().resolve()
+    return Path(path or os.environ.get("GIRA_MCP_CONFIG") or default_config()).expanduser().resolve()
 
 
 def data_dir(path: str | os.PathLike | None = None) -> Path:
@@ -144,5 +151,7 @@ def save_raw(raw: dict[str, Any], path: str | os.PathLike | None = None) -> Path
     tomllib.loads(text)  # Selbstprüfung
     tmp = p.with_suffix(".toml.tmp")
     tmp.write_text(text, "utf-8")
+    if os.name == "posix":
+        tmp.chmod(0o600)  # enthält das Passwort
     os.replace(tmp, p)
     return p

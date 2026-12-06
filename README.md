@@ -34,7 +34,21 @@ Alias behandelt. In `uiconfig` stehen unter `locations[].functions` reine UID-St
 
 ## Installation
 
-### macOS – mit dem Installer (empfohlen)
+### macOS – native App (ohne Python)
+
+1. Bei GitHub unter **Actions → mac-app** den letzten grünen Lauf öffnen und das Artefakt laden: `GiraMCP-mac-arm64`
+   (Apple Silicon, M1 und neuer) oder `GiraMCP-mac-x86_64` (Intel). Alternativ auf dem Mac selbst bauen: `./build_mac.sh`.
+2. Entpacken und **Gira MCP.app** in den Ordner **Programme** ziehen.
+3. Die App ist nur ad-hoc signiert (für eine Notarisierung bräuchte es eine Apple-Developer-ID). Eine heruntergeladene App
+   deshalb einmal im Terminal freigeben: `xattr -dr com.apple.quarantine "/Applications/Gira MCP.app"`
+4. Starten (Symbol in der Menüleiste, kein Dock-Symbol). Unter **Einstellungen** den X1 eintragen, **In Claude eintragen**,
+   Claude mit ⌘Q beenden und neu öffnen. Fragt macOS nach Zugriff auf das lokale Netzwerk: erlauben
+   (Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk).
+
+Konfiguration und Protokoll: `~/Library/Application Support/GiraMCP/`. Die Oberfläche öffnet in Chrome oder Edge als eigenes
+Fenster, sonst im Standardbrowser. Wer vorher `install_mac.sh` benutzt hat, entfernt diese Variante zuerst mit `--uninstall`.
+
+### macOS – mit dem Installer
 
 Im Terminal:
 

@@ -45,7 +45,7 @@ log = logging.getLogger("gira_mcp.app")
 def _exe_command() -> tuple[str, list[str]]:
     """Wie Claude den MCP-Server starten soll: die EXE bzw. der aktuelle Python-Interpreter mit -m gira_mcp."""
     if getattr(sys, "frozen", False):
-        return sys.executable, []
+        return sys.executable, ["--server"] if sys.platform == "darwin" else []
     return sys.executable, ["-m", "gira_mcp"]
 
 
@@ -302,6 +302,8 @@ class Backend:
 
     def register_claude(self) -> list[dict[str, Any]]:
         cmd, args = _exe_command()
+        if "/AppTranslocation/" in cmd:  # macOS startet frisch geladene Apps aus einem zufälligen Ordner
+            raise ValueError("Bitte „Gira MCP.app“ zuerst in den Ordner „Programme“ verschieben, neu starten und dann eintragen.")
         files = claude_config_files()
         if not files:
             raise ValueError("Keine Claude-Desktop-Installation gefunden")
@@ -360,8 +362,9 @@ def _set_mac_autostart(on: bool, config: Path) -> None:
         agent.unlink(missing_ok=True)
         return
     agent.parent.mkdir(parents=True, exist_ok=True)
+    start = ["--app"] if getattr(sys, "frozen", False) else ["-m", "gira_mcp.app"]
     plist = {"Label": MAC_AGENT_LABEL, "RunAtLoad": True, "ProcessType": "Interactive",
-             "ProgramArguments": [sys.executable, "-m", "gira_mcp.app", str(config), "--no-window"]}
+             "ProgramArguments": [sys.executable, *start, str(config), "--no-window"]}
     agent.write_bytes(plistlib.dumps(plist))
 
 
@@ -512,8 +515,18 @@ def find_edge() -> str | None:
     return shutil.which("msedge")
 
 
+def find_mac_browser() -> str | None:
+    """Chrome oder Edge (können ein Fenster ohne Adressleiste öffnen)."""
+    for base in (Path("/Applications"), Path.home() / "Applications"):
+        for name in ("Google Chrome", "Microsoft Edge"):
+            p = base / f"{name}.app" / "Contents" / "MacOS" / name
+            if p.exists():
+                return str(p)
+    return None
+
+
 def open_window(url: str) -> None:
-    edge = find_edge()
+    edge = find_mac_browser() if sys.platform == "darwin" else find_edge()
     if edge:
         flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
         subprocess.Popen([edge, f"--app={url}", "--window-size=1180,820"], creationflags=flags, close_fds=True)
@@ -627,11 +640,35 @@ def run_tray(backend: Backend, url: str, stop_server) -> None:
             on_main(safe_refresh)
             time.sleep(60)
 
+    if sys.platform == "darwin":
+        try:
+            _handle_reopen(url)
+        except Exception:  # noqa: BLE001
+            log.exception("Erneutes Öffnen wird nicht abgefangen")
+
     def setup(i):
         on_main(lambda: setattr(i, "visible", True))
         threading.Thread(target=poll, daemon=True).start()
 
     icon.run(setup=setup)
+
+
+_reopen_delegate = None  # AppKit hält nur eine schwache Referenz
+
+
+def _handle_reopen(url: str) -> None:
+    """macOS: Doppelklick auf die schon laufende App startet keinen zweiten Prozess – dann das Fenster öffnen."""
+    global _reopen_delegate
+    import AppKit
+    from Foundation import NSObject
+
+    class GiraReopenDelegate(NSObject):
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _visible):
+            open_window(url)
+            return False
+
+    _reopen_delegate = GiraReopenDelegate.alloc().init()
+    AppKit.NSApplication.sharedApplication().setDelegate_(_reopen_delegate)
 
 
 # ---------- Start ----------
@@ -646,6 +683,11 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr or io.StringIO())
 
     backend = Backend(args.config)
+    backend.base.mkdir(parents=True, exist_ok=True)
+    if getattr(sys, "frozen", False) and sys.platform == "darwin":  # ohne Konsole: Protokoll in eine Datei
+        handler_ = logging.FileHandler(backend.base / "app.log", encoding="utf-8")
+        handler_.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        logging.getLogger().addHandler(handler_)
     url = existing_instance(backend.base)
     if url:
         if not args.no_window:
@@ -670,10 +712,12 @@ def main(argv: list[str] | None = None) -> None:
     app_file = backend.base / APP_FILE
     try:
         app_file.write_text(json.dumps({"pid": os.getpid(), "port": port_ref[0], "token": token}), "utf-8")
+        if os.name == "posix":
+            app_file.chmod(0o600)  # enthält das Zugriffstoken der Oberfläche
     except OSError:
         pass
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    log.info("Gira-MCP-App läuft: %s", url)
+    log.info("Gira-MCP-App läuft auf Port %s", port_ref[0])  # URL enthält das Token, nicht protokollieren
     if sys.stdout and args.no_tray:
         print(url, flush=True)
 
