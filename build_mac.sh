@@ -13,7 +13,8 @@ VPY="$WORK/venv/bin/python"
 
 [ -x "$VPY" ] || "$PY" -m venv "$WORK/venv"
 "$VPY" -m pip install -q --upgrade pip
-"$VPY" -m pip install -q "$ROOT[app]" "mcp[cli]>=2,<3" pyinstaller
+# cryptography nur als fertiges Wheel: selbst gebaut (Intel) passt es nicht zur OpenSSL im Bundle
+"$VPY" -m pip install -q --only-binary=cryptography "$ROOT[app]" "mcp[cli]>=2,<3" pyinstaller
 
 cd "$ROOT"
 "$VPY" -c "from gira_mcp.app import _icon_image; _icon_image('#2fb36d').resize((1024, 1024)).save('$WORK/icon.png')"
